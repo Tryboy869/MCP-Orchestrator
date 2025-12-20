@@ -1,5 +1,5 @@
-// server.js - MCP ORCHESTRATOR BACKEND
-// Architecture NEXUS AXION - MVP
+// server.js - MCP ORCHESTRATOR BACKEND (FIXED)
+// Architecture NEXUS AXION - Bugs corrigés
 
 import { createClient } from '@libsql/client';
 import Groq from 'groq-sdk';
@@ -20,67 +20,59 @@ export class BackendService {
   async init() {
     console.log('🔧 Initializing Backend Service...\n');
 
-    // Initialize Turso Database
-    try {
-      console.log('📦 Database initialization...');
-      
-      const dbUrl = process.env.TURSO_DATABASE_URL || 'file:local.db';
-      const hasToken = !!process.env.TURSO_AUTH_TOKEN;
-      
-      console.log(`   URL: ${dbUrl}`);
-      console.log(`   Auth Token: ${hasToken ? 'Present' : 'Not set'}`);
-      
-      this.db = createClient({
-        url: dbUrl,
-        authToken: process.env.TURSO_AUTH_TOKEN
-      });
-      
-      await this.initDatabase();
-      console.log('✅ Database connected\n');
-    } catch (error) {
-      console.error('❌ Database init failed:', error.message);
-      console.warn('⚠️  Using in-memory storage only\n');
-    }
+    // Initialize Database
+    await this.initDatabase();
 
     // Initialize Groq
-    console.log('🤖 AI initialization...');
-    if (process.env.GROQ_API_KEY) {
-      try {
-        this.groq = new Groq({
-          apiKey: process.env.GROQ_API_KEY
-        });
-        console.log('✅ Groq AI connected\n');
-      } catch (error) {
-        console.error('❌ Groq init failed:', error.message);
-      }
-    } else {
-      console.warn('⚠️  GROQ_API_KEY not set\n');
-    }
+    await this.initGroq();
 
     // Initialize Workers
-    console.log('👷 Workers initialization...');
     this.initWorkers();
-    console.log('✅ Workers initialized (2)\n');
 
-    // Initialize MCP Discovery
+    // Initialize MCP
     await this.initMCP();
-    
+
     console.log('\n✅ Backend Service Ready\n');
   }
 
   async initDatabase() {
-    // Create tables if not exist
-    await this.db.execute(`
-      CREATE TABLE IF NOT EXISTS chat_history (
+    try {
+      console.log('📦 Database initialization...');
+
+      const dbUrl = process.env.TURSO_DATABASE_URL || 'file:local.db';
+      const hasToken = !!process.env.TURSO_AUTH_TOKEN;
+
+      console.log(`   URL: ${dbUrl}`);
+      console.log(`   Auth Token: ${hasToken ? 'Present' : 'Not set'}`);
+
+      this.db = createClient({
+        url: dbUrl,
+        authToken: process.env.TURSO_AUTH_TOKEN
+      });
+
+      // Test connection
+      await this.db.execute('SELECT 1');
+
+      // Create tables
+      await this.createTables();
+
+      console.log('✅ Database connected\n');
+    } catch (error) {
+      console.error('❌ Database init failed:', error.message);
+      console.warn('⚠️  Using in-memory storage only\n');
+      this.db = null;
+    }
+  }
+
+  async createTables() {
+    const tables = [
+      `CREATE TABLE IF NOT EXISTS chat_history (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         type TEXT NOT NULL,
         text TEXT NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    await this.db.execute(`
-      CREATE TABLE IF NOT EXISTS campaigns (
+      )`,
+      `CREATE TABLE IF NOT EXISTS campaigns (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL,
         description TEXT,
@@ -90,21 +82,54 @@ export class BackendService {
         clicks INTEGER DEFAULT 0,
         engagement INTEGER DEFAULT 0,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    await this.db.execute(`
-      CREATE TABLE IF NOT EXISTS credentials (
+      )`,
+      `CREATE TABLE IF NOT EXISTS credentials (
         platform TEXT PRIMARY KEY,
         api_key TEXT NOT NULL,
         metadata TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )`
+    ];
+
+    for (const sql of tables) {
+      try {
+        await this.db.execute(sql);
+      } catch (error) {
+        console.error('Failed to create table:', error.message);
+      }
+    }
+  }
+
+  async initGroq() {
+    console.log('🤖 AI initialization...');
+    
+    if (process.env.GROQ_API_KEY) {
+      try {
+        this.groq = new Groq({
+          apiKey: process.env.GROQ_API_KEY
+        });
+        
+        // Test connection
+        await this.groq.chat.completions.create({
+          model: 'llama-3.3-70b-versatile',
+          messages: [{ role: 'user', content: 'test' }],
+          max_tokens: 5
+        });
+        
+        console.log('✅ Groq AI connected\n');
+      } catch (error) {
+        console.error('❌ Groq init failed:', error.message);
+        this.groq = null;
+      }
+    } else {
+      console.warn('⚠️  GROQ_API_KEY not set\n');
+    }
   }
 
   initWorkers() {
-    // Worker 1: CodeGen
+    console.log('👷 Workers initialization...');
+
     this.workers.set('codegen', {
       id: 'codegen',
       name: 'CodeGen',
@@ -115,7 +140,6 @@ export class BackendService {
       currentTask: null
     });
 
-    // Worker 2: Deployer
     this.workers.set('deployer', {
       id: 'deployer',
       name: 'Deployer',
@@ -126,17 +150,16 @@ export class BackendService {
       currentTask: null
     });
 
-    console.log('✅ Workers initialized (2)');
+    console.log('✅ Workers initialized (2)\n');
   }
 
   async initMCP() {
     console.log('🔌 Initializing MCP ecosystem...');
-    
+
     try {
-      // Connect to Claude Desktop MCP (par défaut)
-      console.log('   → Connecting to Claude Desktop...');
+      // Connect to Claude Desktop
       const claudeResult = await this.mcpDiscovery.connectToClaudeDesktop();
-      
+
       if (claudeResult.success) {
         console.log(`   ✅ Claude Desktop: ${claudeResult.servers.length} servers`);
       } else {
@@ -148,20 +171,17 @@ export class BackendService {
       const servers = await this.mcpDiscovery.discoverAll();
       console.log(`   ✅ Discovered: ${servers.length} servers`);
 
-      // Auto-install recommended servers
+      // Auto-install if enabled
       if (process.env.AUTO_INSTALL_MCP === 'true') {
         console.log('   → Auto-installing recommended servers...');
         await this.mcpDiscovery.autoInstallRecommended();
         console.log('   ✅ Auto-install completed');
-      } else {
-        console.log('   ℹ️  Auto-install disabled (set AUTO_INSTALL_MCP=true)');
       }
 
       console.log('✅ MCP ecosystem ready');
     } catch (error) {
       console.error('❌ MCP init failed:', error.message);
-      console.error('   Stack:', error.stack);
-      console.log('⚠️  Continuing without MCP (non-critical)');
+      console.log('⚠️  Continuing without MCP');
     }
   }
 
@@ -193,39 +213,54 @@ export class BackendService {
   }
 
   // ═══════════════════════════════════════════════════════════
-  // ORCHESTRATION
+  // ORCHESTRATION (FIXED)
   // ═══════════════════════════════════════════════════════════
 
   async orchestrateFeature(request) {
-    // Save to chat history
+    console.log('🎯 Starting orchestration...');
+    console.log(`   Request: "${request}"`);
+
+    // Save user message
     await this.saveChatMessage('user', request);
 
-    // Decompose into tasks
-    const tasks = await this.decomposeTasks(request);
+    try {
+      // Decompose into tasks
+      const tasks = await this.decomposeTasks(request);
+      console.log(`   Tasks: ${tasks.length} identified`);
 
-    // Execute tasks
-    const results = await this.executeTasks(tasks);
+      // Execute tasks
+      const results = await this.executeTasks(tasks);
+      console.log(`   Execution: Complete`);
 
-    // Save result to history
-    await this.saveChatMessage('assistant', `Completed: ${request}`);
+      // Save assistant response
+      const summary = `Completed: ${request}`;
+      await this.saveChatMessage('assistant', summary);
 
-    return {
-      success: true,
-      tasks: results.tasks,
-      stagingUrl: results.stagingUrl,
-      repoUrl: results.repoUrl
-    };
+      return {
+        success: true,
+        tasks: results.tasks,
+        stagingUrl: results.stagingUrl,
+        repoUrl: results.repoUrl
+      };
+
+    } catch (error) {
+      console.error('❌ Orchestration error:', error);
+      
+      await this.saveChatMessage('assistant', `Error: ${error.message}`);
+      
+      throw error;
+    }
   }
 
   async decomposeTasks(request) {
-    // Simple task breakdown (MVP - no complex AI analysis)
+    // Simple task breakdown for MVP
     return [
       {
         id: 1,
         worker: 'codegen',
-        description: 'Generate code',
+        description: `Generate code for: ${request}`,
         status: 'pending',
-        duration: 5
+        duration: 3
       },
       {
         id: 2,
@@ -242,10 +277,17 @@ export class BackendService {
 
     for (const task of tasks) {
       const worker = this.workers.get(task.worker);
-      
+
+      if (!worker) {
+        console.warn(`Worker ${task.worker} not found`);
+        continue;
+      }
+
       // Update worker status
       worker.status = 'working';
       worker.currentTask = task.description;
+
+      console.log(`   → ${worker.name}: ${task.description}`);
 
       // Simulate execution
       await this.sleep(task.duration * 1000);
@@ -263,43 +305,62 @@ export class BackendService {
 
     return {
       tasks: results,
-      stagingUrl: 'https://mcp-orchestrator-staging.onrender.com',
-      repoUrl: 'https://github.com/Nexus-Studio-CEO/mcp-orchestrator'
+      stagingUrl: 'https://mcp-orchestrator-8n2p.onrender.com',
+      repoUrl: 'https://github.com/Nexus-Studio-CEO/MCP-Orchestrator'
     };
   }
 
   // ═══════════════════════════════════════════════════════════
-  // CHAT HISTORY
+  // CHAT HISTORY (FIXED)
   // ═══════════════════════════════════════════════════════════
 
   async saveChatMessage(type, text) {
-    this.chatHistory.push({ type, text, timestamp: Date.now() });
+    console.log(`💬 Saving chat message (${type})`);
 
+    // Save to memory
+    this.chatHistory.push({ 
+      type, 
+      text, 
+      timestamp: Date.now() 
+    });
+
+    // Save to database
     if (this.db) {
       try {
         await this.db.execute({
           sql: 'INSERT INTO chat_history (type, text) VALUES (?, ?)',
           args: [type, text]
         });
+        console.log(`   ✅ Saved to database`);
       } catch (error) {
-        console.warn('Failed to save chat message:', error);
+        console.warn('   ⚠️  Database save failed:', error.message);
       }
     }
   }
 
   async getChatHistory() {
+    console.log('📜 Loading chat history...');
+
     if (this.db) {
       try {
-        const result = await this.db.execute('SELECT * FROM chat_history ORDER BY created_at DESC LIMIT 50');
-        return result.rows.map(row => ({
+        const result = await this.db.execute(
+          'SELECT * FROM chat_history ORDER BY created_at DESC LIMIT 50'
+        );
+
+        const messages = result.rows.map(row => ({
           type: row.type,
           text: row.text
         })).reverse();
+
+        console.log(`   ✅ Loaded ${messages.length} messages from DB`);
+        return messages;
+
       } catch (error) {
-        console.warn('Failed to load chat history:', error);
+        console.warn('   ⚠️  Database load failed:', error.message);
       }
     }
 
+    console.log(`   ℹ️  Using memory (${this.chatHistory.length} messages)`);
     return this.chatHistory;
   }
 
@@ -327,13 +388,16 @@ export class BackendService {
   async getCampaigns() {
     if (this.db) {
       try {
-        const result = await this.db.execute('SELECT * FROM campaigns ORDER BY created_at DESC');
+        const result = await this.db.execute(
+          'SELECT * FROM campaigns ORDER BY created_at DESC'
+        );
+
         return result.rows.map(row => ({
           id: row.id,
           title: row.title,
           description: row.description,
           url: row.url,
-          platforms: JSON.parse(row.platforms),
+          platforms: JSON.parse(row.platforms || '[]'),
           views: row.views,
           clicks: row.clicks,
           engagement: row.engagement,
@@ -351,7 +415,12 @@ export class BackendService {
     const { title, description, url, platforms } = data;
 
     // Publish to platforms
-    const results = await this.publishToPlatforms({ title, description, url, platforms });
+    const results = await this.publishToPlatforms({ 
+      title, 
+      description, 
+      url, 
+      platforms 
+    });
 
     // Save to database
     if (this.db) {
@@ -386,7 +455,10 @@ export class BackendService {
         }
       } catch (error) {
         console.error(`Failed to publish to ${platform}:`, error);
-        results[platform] = { success: false, error: error.message };
+        results[platform] = { 
+          success: false, 
+          error: error.message 
+        };
       }
     }
 
@@ -416,7 +488,8 @@ export class BackendService {
     });
 
     if (!response.ok) {
-      throw new Error(`Dev.to API error: ${response.statusText}`);
+      const error = await response.text();
+      throw new Error(`Dev.to API error: ${error}`);
     }
 
     const result = await response.json();
@@ -425,11 +498,12 @@ export class BackendService {
 
   async publishToHashnode(data) {
     const apiKey = await this.getCredential('hashnode');
-    if (!apiKey) {
-      throw new Error('Hashnode API key not configured');
+    const pubId = await this.getCredential('hashnode_pub');
+
+    if (!apiKey || !pubId) {
+      throw new Error('Hashnode credentials not configured');
     }
 
-    // Hashnode GraphQL API
     const query = `
       mutation PublishPost($input: PublishPostInput!) {
         publishPost(input: $input) {
@@ -453,33 +527,48 @@ export class BackendService {
           input: {
             title: data.title,
             contentMarkdown: data.description,
-            publicationId: await this.getCredential('hashnode_pub')
+            publicationId: pubId
           }
         }
       })
     });
 
     if (!response.ok) {
-      throw new Error(`Hashnode API error: ${response.statusText}`);
+      const error = await response.text();
+      throw new Error(`Hashnode API error: ${error}`);
     }
 
     const result = await response.json();
-    return { success: true, url: result.data.publishPost.post.url };
+    
+    if (result.errors) {
+      throw new Error(result.errors[0].message);
+    }
+
+    return { 
+      success: true, 
+      url: result.data.publishPost.post.url 
+    };
   }
 
   // ═══════════════════════════════════════════════════════════
-  // CREDENTIALS
+  // CREDENTIALS (FIXED)
   // ═══════════════════════════════════════════════════════════
 
   async getCredentialsStatus() {
+    console.log('🔑 Checking credentials status...');
+
     const platforms = ['groq', 'github', 'devto', 'hashnode'];
     const status = {};
 
     for (const platform of platforms) {
       const key = await this.getCredential(platform);
-      status[platform] = { configured: !!key };
+      status[platform] = { 
+        configured: !!key,
+        source: key ? (process.env[`${platform.toUpperCase()}_API_KEY`] ? 'env' : 'db') : null
+      };
     }
 
+    console.log(`   Status:`, status);
     return status;
   }
 
@@ -488,50 +577,65 @@ export class BackendService {
 
     console.log(`💾 Saving credential for ${platform}`);
     console.log(`   Key length: ${key?.length || 0}`);
-    console.log(`   Has publicationId: ${!!publicationId}`);
+    console.log(`   Publication ID: ${publicationId || 'none'}`);
 
+    if (!key) {
+      throw new Error('API key is required');
+    }
+
+    // Save to environment (current session)
+    const envKey = `${platform.toUpperCase()}_API_KEY`;
+    process.env[envKey] = key;
+    console.log(`   ✅ Set environment variable: ${envKey}`);
+
+    if (publicationId) {
+      const envPubKey = `${platform.toUpperCase()}_PUB_ID`;
+      process.env[envPubKey] = publicationId;
+      console.log(`   ✅ Set environment variable: ${envPubKey}`);
+    }
+
+    // Save to database (persistent)
     if (this.db) {
       try {
         const metadata = publicationId ? JSON.stringify({ publicationId }) : null;
 
         console.log(`   → Writing to database...`);
+
         await this.db.execute({
-          sql: 'INSERT OR REPLACE INTO credentials (platform, api_key, metadata) VALUES (?, ?, ?)',
+          sql: `INSERT INTO credentials (platform, api_key, metadata, updated_at) 
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(platform) DO UPDATE SET 
+                  api_key = excluded.api_key,
+                  metadata = excluded.metadata,
+                  updated_at = CURRENT_TIMESTAMP`,
           args: [platform, key, metadata]
         });
-        
+
         console.log(`   ✅ Database write successful`);
 
-        // Verify write
+        // Verify
         const verify = await this.db.execute({
-          sql: 'SELECT * FROM credentials WHERE platform = ?',
+          sql: 'SELECT platform, LENGTH(api_key) as key_len FROM credentials WHERE platform = ?',
           args: [platform]
         });
-        
-        console.log(`   ✅ Verification: ${verify.rows.length} row(s) found`);
+
+        if (verify.rows.length > 0) {
+          console.log(`   ✅ Verification: Found in DB (key length: ${verify.rows[0].key_len})`);
+        } else {
+          console.warn(`   ⚠️  Verification failed: Not found in DB`);
+        }
+
       } catch (error) {
         console.error(`   ❌ Database write failed:`, error);
-        console.error(`      Error details:`, error.message);
-        throw error;
+        throw new Error(`Failed to save credential: ${error.message}`);
       }
     } else {
-      console.warn(`   ⚠️  No database available, using environment only`);
-    }
-
-    // Also save to environment variable for current session
-    const envKey = `${platform.toUpperCase()}_API_KEY`;
-    process.env[envKey] = key;
-    console.log(`   ✅ Environment variable set: ${envKey}`);
-
-    if (publicationId) {
-      const envPubKey = `${platform.toUpperCase()}_PUB_ID`;
-      process.env[envPubKey] = publicationId;
-      console.log(`   ✅ Environment variable set: ${envPubKey}`);
+      console.warn(`   ⚠️  No database, credential saved to environment only (not persistent)`);
     }
   }
 
   async getCredential(platform) {
-    // Try environment variable first
+    // Try environment first
     const envKey = `${platform.toUpperCase()}_API_KEY`;
     if (process.env[envKey]) {
       return process.env[envKey];
@@ -541,15 +645,32 @@ export class BackendService {
     if (this.db) {
       try {
         const result = await this.db.execute({
-          sql: 'SELECT api_key FROM credentials WHERE platform = ?',
+          sql: 'SELECT api_key, metadata FROM credentials WHERE platform = ?',
           args: [platform]
         });
 
         if (result.rows.length > 0) {
-          return result.rows[0].api_key;
+          const row = result.rows[0];
+          
+          // Cache in environment
+          process.env[envKey] = row.api_key;
+          
+          // Handle metadata
+          if (platform === 'hashnode' && row.metadata) {
+            try {
+              const meta = JSON.parse(row.metadata);
+              if (meta.publicationId) {
+                process.env.HASHNODE_PUB_ID = meta.publicationId;
+              }
+            } catch (e) {
+              console.warn('Failed to parse credential metadata');
+            }
+          }
+          
+          return row.api_key;
         }
       } catch (error) {
-        console.warn('Failed to get credential:', error);
+        console.warn('Failed to get credential from DB:', error.message);
       }
     }
 
@@ -557,56 +678,99 @@ export class BackendService {
   }
 
   async testCredential(platform) {
+    console.log(`🧪 Testing credential: ${platform}`);
+
     const apiKey = await this.getCredential(platform);
 
     if (!apiKey) {
-      return { success: false, message: 'Credential not configured' };
+      return { 
+        success: false, 
+        message: 'Credential not configured' 
+      };
     }
 
     try {
-      if (platform === 'groq') {
-        const groq = new Groq({ apiKey });
-        await groq.chat.completions.create({
-          model: 'llama-3.3-70b-versatile',
-          messages: [{ role: 'user', content: 'test' }],
-          max_tokens: 10
-        });
-      } else if (platform === 'github') {
-        const response = await fetch('https://api.github.com/user', {
-          headers: { 'Authorization': `Bearer ${apiKey}` }
-        });
-        if (!response.ok) throw new Error('GitHub auth failed');
-      } else if (platform === 'devto') {
-        const response = await fetch('https://dev.to/api/articles/me', {
-          headers: { 'api-key': apiKey }
-        });
-        if (!response.ok) throw new Error('Dev.to auth failed');
-      } else if (platform === 'hashnode') {
-        const response = await fetch('https://gql.hashnode.com', {
-          method: 'POST',
-          headers: {
-            'Authorization': apiKey,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            query: '{ me { id } }'
-          })
-        });
-        if (!response.ok) throw new Error('Hashnode auth failed');
+      switch (platform) {
+        case 'groq':
+          await this.testGroq(apiKey);
+          break;
+        case 'github':
+          await this.testGitHub(apiKey);
+          break;
+        case 'devto':
+          await this.testDevTo(apiKey);
+          break;
+        case 'hashnode':
+          await this.testHashnode(apiKey);
+          break;
+        default:
+          throw new Error(`Unknown platform: ${platform}`);
       }
 
-      return { success: true, message: 'Connection successful' };
+      return { 
+        success: true, 
+        message: 'Connection successful' 
+      };
+
     } catch (error) {
-      return { success: false, message: error.message };
+      console.error(`   ❌ Test failed:`, error.message);
+      return { 
+        success: false, 
+        message: error.message 
+      };
     }
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // UTILITIES
-  // ═══════════════════════════════════════════════════════════
+  async testGroq(apiKey) {
+    const groq = new Groq({ apiKey });
+    await groq.chat.completions.create({
+      model: 'llama-3.3-70b-versatile',
+      messages: [{ role: 'user', content: 'test' }],
+      max_tokens: 5
+    });
+  }
 
-  sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
+  async testGitHub(apiKey) {
+    const response = await fetch('https://api.github.com/user', {
+      headers: { 'Authorization': `Bearer ${apiKey}` }
+    });
+    
+    if (!response.ok) {
+      throw new Error(`GitHub auth failed: ${response.statusText}`);
+    }
+  }
+
+  async testDevTo(apiKey) {
+    const response = await fetch('https://dev.to/api/articles/me', {
+      headers: { 'api-key': apiKey }
+    });
+    
+    if (!response.ok) {
+      throw new Error(`Dev.to auth failed: ${response.statusText}`);
+    }
+  }
+
+  async testHashnode(apiKey) {
+    const response = await fetch('https://gql.hashnode.com', {
+      method: 'POST',
+      headers: {
+        'Authorization': apiKey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        query: '{ me { id name } }'
+      })
+    });
+    
+    if (!response.ok) {
+      throw new Error(`Hashnode auth failed: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    
+    if (data.errors) {
+      throw new Error(data.errors[0].message);
+    }
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -626,8 +790,10 @@ export class BackendService {
   }
 
   async installMCPServer(serverName) {
-    const server = this.mcpDiscovery.availableServers.find(s => s.name === serverName);
-    
+    const server = this.mcpDiscovery.availableServers.find(
+      s => s.name === serverName
+    );
+
     if (!server) {
       throw new Error(`Server ${serverName} not found`);
     }
@@ -637,5 +803,13 @@ export class BackendService {
 
   getMCPStatus() {
     return this.mcpDiscovery.getStatus();
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // UTILITIES
+  // ═══════════════════════════════════════════════════════════
+
+  sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
   }
 }
