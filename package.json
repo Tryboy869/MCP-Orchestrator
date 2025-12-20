@@ -1,0 +1,30 @@
+{
+  "name": "mcp-orchestrator",
+  "version": "1.0.0",
+  "description": "AI-powered development orchestration by Nexus Studio",
+  "main": "api.js",
+  "type": "module",
+  "scripts": {
+    "start": "node api.js",
+    "dev": "node --watch api.js"
+  },
+  "keywords": [
+    "ai",
+    "automation",
+    "mcp",
+    "orchestration",
+    "nexus-studio"
+  ],
+  "author": "Nexus Studio CEO",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "dotenv": "^16.3.1",
+    "groq-sdk": "^0.3.2",
+    "libsql": "^0.3.4",
+    "@libsql/client": "^0.4.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
