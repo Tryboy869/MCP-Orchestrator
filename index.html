@@ -20,7 +20,6 @@
       height: 100vh;
     }
 
-    /* Sidebar */
     .sidebar {
       width: 250px;
       background: #1a1a24;
@@ -61,7 +60,6 @@
       width: 20px;
     }
 
-    /* Main Content */
     .main-content {
       flex: 1;
       display: flex;
@@ -69,7 +67,6 @@
       overflow: hidden;
     }
 
-    /* Header */
     .header {
       padding: 20px 30px;
       background: #1a1a24;
@@ -100,7 +97,6 @@
       font-size: 10px;
     }
 
-    /* Chat Area */
     .chat-area {
       flex: 1;
       padding: 30px;
@@ -174,7 +170,6 @@
       color: white;
     }
 
-    /* Input Area */
     .input-area {
       padding: 20px 30px;
       background: #1a1a24;
@@ -223,7 +218,6 @@
       cursor: not-allowed;
     }
 
-    /* Loading */
     .loading {
       display: flex;
       align-items: center;
@@ -260,7 +254,79 @@
       }
     }
 
-    /* Scrollbar */
+    .login-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.9);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .login-modal.hidden {
+      display: none;
+    }
+
+    .login-box {
+      background: #1a1a24;
+      padding: 40px;
+      border-radius: 16px;
+      max-width: 400px;
+      width: 90%;
+    }
+
+    .login-box h2 {
+      text-align: center;
+      margin-bottom: 30px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .login-box p {
+      text-align: center;
+      color: #9090a8;
+      margin-bottom: 30px;
+    }
+
+    .login-box input {
+      width: 100%;
+      padding: 14px 18px;
+      border: 1px solid #2a2a38;
+      border-radius: 10px;
+      background: #0a0a0f;
+      color: #e8e8f0;
+      font-size: 15px;
+      margin-bottom: 16px;
+    }
+
+    .login-box button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .login-box .hint {
+      text-align: center;
+      color: #9090a8;
+      font-size: 12px;
+      margin-top: 20px;
+    }
+
     ::-webkit-scrollbar {
       width: 8px;
     }
@@ -280,34 +346,36 @@
   </style>
 </head>
 <body>
-  <!-- Sidebar -->
   <div class="sidebar">
     <div class="logo">Nexus Studio</div>
-    
+
     <a href="/" class="nav-item active">
       <i class="fa-solid fa-comments"></i>
       <span>Chat</span>
     </a>
-    
+
     <a href="/workers.html" class="nav-item">
       <i class="fa-solid fa-robot"></i>
       <span>Workers</span>
     </a>
-    
+
     <a href="/campaigns.html" class="nav-item">
       <i class="fa-solid fa-bullhorn"></i>
       <span>Campaigns</span>
     </a>
-    
+
+    <a href="/mcp-servers.html" class="nav-item">
+      <i class="fa-solid fa-server"></i>
+      <span>MCP Servers</span>
+    </a>
+
     <a href="/settings.html" class="nav-item">
       <i class="fa-solid fa-gear"></i>
       <span>Settings</span>
     </a>
   </div>
 
-  <!-- Main Content -->
   <div class="main-content">
-    <!-- Header -->
     <div class="header">
       <h1>MCP Orchestrator</h1>
       <div class="status-badge">
@@ -316,14 +384,12 @@
       </div>
     </div>
 
-    <!-- Chat Area -->
     <div class="chat-area" id="chatArea">
       <div class="message system">
         Welcome to MCP Orchestrator! Tell me what to build and I'll orchestrate the entire workflow.
       </div>
     </div>
 
-    <!-- Input Area -->
     <div class="input-area">
       <input 
         type="text" 
@@ -338,31 +404,20 @@
     </div>
   </div>
 
-  <!-- Login Modal -->
-  <div id="loginModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 9999; align-items: center; justify-content: center;">
-    <div style="background: #1a1a24; padding: 40px; border-radius: 16px; max-width: 400px; width: 90%;">
-      <h2 style="text-align: center; margin-bottom: 30px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
-        MCP Orchestrator
-      </h2>
-      <p style="text-align: center; color: #9090a8; margin-bottom: 30px;">
-        Admin Authentication
-      </p>
+  <div id="loginModal" class="login-modal">
+    <div class="login-box">
+      <h2>MCP Orchestrator</h2>
+      <p>Admin Authentication Required</p>
       <input 
         type="password" 
         id="loginPassword" 
         placeholder="Enter admin password"
-        style="width: 100%; padding: 14px 18px; border: 1px solid #2a2a38; border-radius: 10px; background: #0a0a0f; color: #e8e8f0; font-size: 15px; margin-bottom: 16px;"
         onkeypress="if(event.key === 'Enter') performLogin()"
       />
-      <button 
-        onclick="performLogin()"
-        style="width: 100%; padding: 14px; border: none; border-radius: 10px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; font-size: 16px; font-weight: 600; cursor: pointer;"
-      >
+      <button onclick="performLogin()">
         <i class="fa-solid fa-lock"></i> Login
       </button>
-      <p style="text-align: center; color: #9090a8; font-size: 12px; margin-top: 20px;">
-        Default password: nexus-studio-2024
-      </p>
+      <p class="hint">Default password: nexus-studio-2024</p>
     </div>
   </div>
 
@@ -370,13 +425,16 @@
     const chatArea = document.getElementById('chatArea');
     const messageInput = document.getElementById('messageInput');
     const sendButton = document.getElementById('sendButton');
-    let sessionToken = localStorage.getItem('sessionToken');
+    const loginModal = document.getElementById('loginModal');
 
     let sessionToken = localStorage.getItem('sessionToken');
 
-    // Check authentication on load
+    // Check auth on load
     async function checkAuth() {
+      console.log('Checking authentication...');
+
       if (!sessionToken) {
+        console.log('No session token, showing login');
         showLoginModal();
         return false;
       }
@@ -387,27 +445,47 @@
         });
 
         if (!response.ok) {
+          console.log('Session invalid, showing login');
           showLoginModal();
           return false;
         }
 
+        const data = await response.json();
+
+        if (!data.valid) {
+          console.log('Session expired, showing login');
+          showLoginModal();
+          return false;
+        }
+
+        console.log('Authentication successful');
+        hideLoginModal();
         return true;
+
       } catch (error) {
+        console.error('Auth check failed:', error);
         showLoginModal();
         return false;
       }
     }
 
     function showLoginModal() {
-      document.getElementById('loginModal').style.display = 'flex';
+      loginModal.classList.remove('hidden');
     }
 
     function hideLoginModal() {
-      document.getElementById('loginModal').style.display = 'none';
+      loginModal.classList.add('hidden');
     }
 
     async function performLogin() {
       const password = document.getElementById('loginPassword').value;
+
+      if (!password) {
+        alert('Please enter a password');
+        return;
+      }
+
+      console.log('Attempting login...');
 
       try {
         const response = await fetch('/api/auth/login', {
@@ -419,14 +497,18 @@
         const data = await response.json();
 
         if (data.success) {
+          console.log('Login successful');
           sessionToken = data.sessionToken;
           localStorage.setItem('sessionToken', sessionToken);
           hideLoginModal();
-          addMessage('Welcome, ' + data.user.name + '! 👋', 'system');
+          addMessage(`Welcome, ${data.user.name}!`, 'system');
+          loadChatHistory();
         } else {
+          console.log('Login failed:', data.message);
           alert('Invalid password');
         }
       } catch (error) {
+        console.error('Login error:', error);
         alert('Login failed: ' + error.message);
       }
     }
@@ -441,16 +523,21 @@
 
     async function sendMessage() {
       const text = messageInput.value.trim();
-      if (!text) return;
+      
+      if (!text) {
+        console.log('Empty message, ignoring');
+        return;
+      }
 
-      // Add user message
+      console.log('Sending message:', text);
+
       addMessage(text, 'user');
       messageInput.value = '';
       sendButton.disabled = true;
 
-      // Add loading message
-      const loadingId = Date.now();
-      addMessage(`
+      const loadingMsg = document.createElement('div');
+      loadingMsg.className = 'message system';
+      loadingMsg.innerHTML = `
         <div class="loading">
           <span>Processing your request</span>
           <div class="loading-dots">
@@ -459,9 +546,13 @@
             <span></span>
           </div>
         </div>
-      `, 'system');
+      `;
+      chatArea.appendChild(loadingMsg);
+      chatArea.scrollTop = chatArea.scrollHeight;
 
       try {
+        console.log('Calling /api/orchestrate...');
+
         const response = await fetch('/api/orchestrate', {
           method: 'POST',
           headers: {
@@ -471,14 +562,20 @@
           body: JSON.stringify({ request: text })
         });
 
-        const data = await response.json();
+        console.log('Response status:', response.status);
 
-        // Remove loading
-        chatArea.removeChild(chatArea.lastChild);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        console.log('Response data:', data);
+
+        chatArea.removeChild(loadingMsg);
 
         if (data.success) {
-          // Show task breakdown
           let taskHTML = '<strong>Task Breakdown:</strong><div class="task-breakdown">';
+          
           data.tasks.forEach(task => {
             taskHTML += `
               <div class="task-item">
@@ -487,47 +584,72 @@
               </div>
             `;
           });
-          taskHTML += '</div>';
           
+          taskHTML += '</div>';
+
           addMessage(taskHTML, 'assistant');
 
           if (data.stagingUrl) {
             addMessage(`
               <strong>Deployment Complete!</strong><br><br>
-              <i class="fa-solid fa-check-circle"></i> Staging URL: <a href="${data.stagingUrl}" target="_blank" style="color: #6b8cff;">${data.stagingUrl}</a><br>
+              <i class="fa-solid fa-check-circle"></i> Staging: <a href="${data.stagingUrl}" target="_blank" style="color: #6b8cff;">${data.stagingUrl}</a><br>
               <i class="fa-solid fa-code"></i> Repository: <a href="${data.repoUrl}" target="_blank" style="color: #6b8cff;">${data.repoUrl}</a>
             `, 'assistant');
           }
         } else {
           addMessage(`<i class="fa-solid fa-exclamation-circle"></i> Error: ${data.message}`, 'assistant');
         }
+
       } catch (error) {
-        chatArea.removeChild(chatArea.lastChild);
-        addMessage(`<i class="fa-solid fa-exclamation-triangle"></i> Network error: ${error.message}`, 'assistant');
+        console.error('Orchestration error:', error);
+        
+        if (chatArea.contains(loadingMsg)) {
+          chatArea.removeChild(loadingMsg);
+        }
+        
+        addMessage(`<i class="fa-solid fa-exclamation-triangle"></i> Error: ${error.message}`, 'assistant');
       } finally {
         sendButton.disabled = false;
       }
     }
 
-    // Load chat history on page load
-    window.addEventListener('load', async () => {
-      // Check auth first
-      const isAuth = await checkAuth();
-      if (!isAuth) return;
+    async function loadChatHistory() {
+      console.log('Loading chat history...');
 
       try {
         const response = await fetch('/api/history', {
           headers: { 'X-Session-Token': sessionToken }
         });
+
+        if (!response.ok) {
+          console.log('Failed to load history');
+          return;
+        }
+
         const data = await response.json();
-        
-        if (data.success && data.messages) {
+
+        if (data.success && data.messages && data.messages.length > 0) {
+          console.log(`Loaded ${data.messages.length} messages`);
+          
           data.messages.forEach(msg => {
             addMessage(msg.text, msg.type);
           });
+        } else {
+          console.log('No history found');
         }
+
       } catch (error) {
         console.error('Failed to load history:', error);
+      }
+    }
+
+    window.addEventListener('load', async () => {
+      console.log('Page loaded');
+      
+      const isAuth = await checkAuth();
+      
+      if (isAuth) {
+        await loadChatHistory();
       }
     });
   </script>
