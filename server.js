@@ -18,32 +18,54 @@ export class BackendService {
   }
 
   async init() {
+    console.log('🔧 Initializing Backend Service...\n');
+
     // Initialize Turso Database
     try {
+      console.log('📦 Database initialization...');
+      
+      const dbUrl = process.env.TURSO_DATABASE_URL || 'file:local.db';
+      const hasToken = !!process.env.TURSO_AUTH_TOKEN;
+      
+      console.log(`   URL: ${dbUrl}`);
+      console.log(`   Auth Token: ${hasToken ? 'Present' : 'Not set'}`);
+      
       this.db = createClient({
-        url: process.env.TURSO_DATABASE_URL || 'file:local.db',
+        url: dbUrl,
         authToken: process.env.TURSO_AUTH_TOKEN
       });
       
       await this.initDatabase();
-      console.log('✅ Database connected');
+      console.log('✅ Database connected\n');
     } catch (error) {
-      console.warn('⚠️  Database init failed, using in-memory storage');
+      console.error('❌ Database init failed:', error.message);
+      console.warn('⚠️  Using in-memory storage only\n');
     }
 
     // Initialize Groq
+    console.log('🤖 AI initialization...');
     if (process.env.GROQ_API_KEY) {
-      this.groq = new Groq({
-        apiKey: process.env.GROQ_API_KEY
-      });
-      console.log('✅ Groq AI connected');
+      try {
+        this.groq = new Groq({
+          apiKey: process.env.GROQ_API_KEY
+        });
+        console.log('✅ Groq AI connected\n');
+      } catch (error) {
+        console.error('❌ Groq init failed:', error.message);
+      }
+    } else {
+      console.warn('⚠️  GROQ_API_KEY not set\n');
     }
 
     // Initialize Workers
+    console.log('👷 Workers initialization...');
     this.initWorkers();
+    console.log('✅ Workers initialized (2)\n');
 
     // Initialize MCP Discovery
     await this.initMCP();
+    
+    console.log('\n✅ Backend Service Ready\n');
   }
 
   async initDatabase() {
