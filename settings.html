@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings | MCP Orchestrator</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0f;
+      color: #e8e8f0;
+      display: flex;
+      height: 100vh;
+    }
+
+    .sidebar {
+      width: 250px;
+      background: #1a1a24;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #2a2a38;
+    }
+
+    .logo {
+      font-size: 24px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 30px;
+    }
+
+    .nav-item {
+      padding: 12px 16px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #9090a8;
+      text-decoration: none;
+    }
+
+    .nav-item:hover, .nav-item.active {
+      background: rgba(102, 126, 234, 0.1);
+      color: #6b8cff;
+    }
+
+    .nav-item i {
+      width: 20px;
+    }
+
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 20px 30px;
+      background: #1a1a24;
+      border-bottom: 1px solid #2a2a38;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      color: #9090a8;
+      font-size: 14px;
+    }
+
+    .content {
+      flex: 1;
+      padding: 30px;
+      overflow-y: auto;
+    }
+
+    .credentials-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 20px;
+    }
+
+    .credential-card {
+      background: #1a1a24;
+      border: 1px solid #2a2a38;
+      border-radius: 12px;
+      padding: 24px;
+    }
+
+    .credential-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .credential-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .credential-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+    }
+
+    .credential-name {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .credential-status {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .credential-status.configured {
+      background: rgba(72, 187, 120, 0.2);
+      color: #48bb78;
+    }
+
+    .credential-status.missing {
+      background: rgba(255, 85, 85, 0.2);
+      color: #ff5555;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #9090a8;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1px solid #2a2a38;
+      border-radius: 8px;
+      background: #0a0a0f;
+      color: #e8e8f0;
+      font-size: 15px;
+      outline: none;
+      transition: border 0.3s ease;
+      font-family: 'Monaco', 'Courier New', monospace;
+    }
+
+    .form-input:focus {
+      border-color: #6b8cff;
+    }
+
+    .credential-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-save {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .btn-test {
+      background: #2a2a38;
+      color: #e8e8f0;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .help-text {
+      font-size: 12px;
+      color: #9090a8;
+      margin-top: 6px;
+    }
+
+    .help-text a {
+      color: #6b8cff;
+      text-decoration: none;
+    }
+
+    .help-text a:hover {
+      text-decoration: underline;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #1a1a24;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #2a2a38;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <div class="logo">Nexus Studio</div>
+    
+    <a href="/" class="nav-item">
+      <i class="fa-solid fa-comments"></i>
+      <span>Chat</span>
+    </a>
+    
+    <a href="/workers.html" class="nav-item">
+      <i class="fa-solid fa-robot"></i>
+      <span>Workers</span>
+    </a>
+    
+    <a href="/campaigns.html" class="nav-item">
+      <i class="fa-solid fa-bullhorn"></i>
+      <span>Campaigns</span>
+    </a>
+    
+    <a href="/settings.html" class="nav-item active">
+      <i class="fa-solid fa-gear"></i>
+      <span>Settings</span>
+    </a>
+  </div>
+
+  <div class="main-content">
+    <div class="header">
+      <h1>API Credentials</h1>
+      <p>Configure your API keys for automation</p>
+    </div>
+
+    <div class="content">
+      <div class="credentials-grid">
+        <!-- Groq -->
+        <div class="credential-card">
+          <div class="credential-header">
+            <div class="credential-title">
+              <div class="credential-icon">
+                <i class="fa-solid fa-robot"></i>
+              </div>
+              <div class="credential-name">Groq</div>
+            </div>
+            <div class="credential-status missing" id="status-groq">
+              <i class="fa-solid fa-circle"></i>
+              <span>Not configured</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">API Key</label>
+            <input type="password" class="form-input" id="groq-key" placeholder="gsk_...">
+            <div class="help-text">Get your API key from <a href="https://console.groq.com/keys" target="_blank">console.groq.com</a></div>
+          </div>
+
+          <div class="credential-actions">
+            <button class="btn btn-save" onclick="saveCredential('groq')">
+              <i class="fa-solid fa-floppy-disk"></i>
+              <span>Save</span>
+            </button>
+            <button class="btn btn-test" onclick="testCredential('groq')">
+              <i class="fa-solid fa-flask"></i>
+              <span>Test</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- GitHub -->
+        <div class="credential-card">
+          <div class="credential-header">
+            <div class="credential-title">
+              <div class="credential-icon">
+                <i class="fa-brands fa-github"></i>
+              </div>
+              <div class="credential-name">GitHub</div>
+            </div>
+            <div class="credential-status missing" id="status-github">
+              <i class="fa-solid fa-circle"></i>
+              <span>Not configured</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Personal Access Token</label>
+            <input type="password" class="form-input" id="github-token" placeholder="ghp_...">
+            <div class="help-text">Generate token at <a href="https://github.com/settings/tokens" target="_blank">github.com/settings/tokens</a></div>
+          </div>
+
+          <div class="credential-actions">
+            <button class="btn btn-save" onclick="saveCredential('github')">
+              <i class="fa-solid fa-floppy-disk"></i>
+              <span>Save</span>
+            </button>
+            <button class="btn btn-test" onclick="testCredential('github')">
+              <i class="fa-solid fa-flask"></i>
+              <span>Test</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dev.to -->
+        <div class="credential-card">
+          <div class="credential-header">
+            <div class="credential-title">
+              <div class="credential-icon">
+                <i class="fa-brands fa-dev"></i>
+              </div>
+              <div class="credential-name">Dev.to</div>
+            </div>
+            <div class="credential-status missing" id="status-devto">
+              <i class="fa-solid fa-circle"></i>
+              <span>Not configured</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">API Key</label>
+            <input type="password" class="form-input" id="devto-key" placeholder="...">
+            <div class="help-text">Generate key at <a href="https://dev.to/settings/extensions" target="_blank">dev.to/settings/extensions</a></div>
+          </div>
+
+          <div class="credential-actions">
+            <button class="btn btn-save" onclick="saveCredential('devto')">
+              <i class="fa-solid fa-floppy-disk"></i>
+              <span>Save</span>
+            </button>
+            <button class="btn btn-test" onclick="testCredential('devto')">
+              <i class="fa-solid fa-flask"></i>
+              <span>Test</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Hashnode -->
+        <div class="credential-card">
+          <div class="credential-header">
+            <div class="credential-title">
+              <div class="credential-icon">
+                <i class="fa-solid fa-newspaper"></i>
+              </div>
+              <div class="credential-name">Hashnode</div>
+            </div>
+            <div class="credential-status missing" id="status-hashnode">
+              <i class="fa-solid fa-circle"></i>
+              <span>Not configured</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">API Key</label>
+            <input type="password" class="form-input" id="hashnode-key" placeholder="...">
+            <div class="help-text">Generate key at <a href="https://hashnode.com/settings/developer" target="_blank">hashnode.com/settings/developer</a></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Publication ID</label>
+            <input type="text" class="form-input" id="hashnode-pub" placeholder="...">
+          </div>
+
+          <div class="credential-actions">
+            <button class="btn btn-save" onclick="saveCredential('hashnode')">
+              <i class="fa-solid fa-floppy-disk"></i>
+              <span>Save</span>
+            </button>
+            <button class="btn btn-test" onclick="testCredential('hashnode')">
+              <i class="fa-solid fa-flask"></i>
+              <span>Test</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function loadCredentials() {
+      try {
+        const response = await fetch('/api/credentials');
+        const data = await response.json();
+
+        if (data.success) {
+          Object.entries(data.credentials).forEach(([platform, config]) => {
+            updateStatus(platform, config.configured);
+            if (config.configured) {
+              document.getElementById(`${platform}-key`).value = '••••••••••••••';
+            }
+          });
+        }
+      } catch (error) {
+        console.error('Failed to load credentials:', error);
+      }
+    }
+
+    function updateStatus(platform, configured) {
+      const statusEl = document.getElementById(`status-${platform}`);
+      if (configured) {
+        statusEl.className = 'credential-status configured';
+        statusEl.innerHTML = '<i class="fa-solid fa-circle"></i><span>Configured</span>';
+      } else {
+        statusEl.className = 'credential-status missing';
+        statusEl.innerHTML = '<i class="fa-solid fa-circle"></i><span>Not configured</span>';
+      }
+    }
+
+    async function saveCredential(platform) {
+      const keyInput = document.getElementById(`${platform}-key`);
+      const key = keyInput.value.trim();
+
+      if (!key || key === '••••••••••••••') {
+        alert('Please enter a valid API key');
+        return;
+      }
+
+      const data = { platform, key };
+
+      if (platform === 'hashnode') {
+        const pubInput = document.getElementById('hashnode-pub');
+        data.publicationId = pubInput.value.trim();
+      }
+
+      try {
+        const response = await fetch('/api/credentials', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          updateStatus(platform, true);
+          keyInput.value = '••••••••••••••';
+          alert('Credential saved successfully!');
+        } else {
+          alert('Failed to save credential: ' + result.message);
+        }
+      } catch (error) {
+        alert('Network error: ' + error.message);
+      }
+    }
+
+    async function testCredential(platform) {
+      try {
+        const response = await fetch(`/api/credentials/${platform}/test`, {
+          method: 'POST'
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          alert(`${platform} connection successful!`);
+        } else {
+          alert(`${platform} connection failed: ${data.message}`);
+        }
+      } catch (error) {
+        alert('Test failed: ' + error.message);
+      }
+    }
+
+    // Load credentials on page load
+    loadCredentials();
+  </script>
+</body>
+</html>
