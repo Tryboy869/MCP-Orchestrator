@@ -4,6 +4,7 @@
 import { createClient } from '@libsql/client';
 import Groq from 'groq-sdk';
 import dotenv from 'dotenv';
+import { MCPDiscovery } from './mcp-discovery.js';
 
 dotenv.config();
 
@@ -13,6 +14,7 @@ export class BackendService {
     this.groq = null;
     this.workers = new Map();
     this.chatHistory = [];
+    this.mcpDiscovery = new MCPDiscovery();
   }
 
   async init() {
@@ -39,6 +41,9 @@ export class BackendService {
 
     // Initialize Workers
     this.initWorkers();
+
+    // Initialize MCP Discovery
+    await this.initMCP();
   }
 
   async initDatabase() {
@@ -102,11 +107,49 @@ export class BackendService {
     console.log('✅ Workers initialized (2)');
   }
 
+  async initMCP() {
+    console.log('🔌 Initializing MCP ecosystem...');
+    
+    try {
+      // Connect to Claude Desktop MCP (par défaut)
+      console.log('   → Connecting to Claude Desktop...');
+      const claudeResult = await this.mcpDiscovery.connectToClaudeDesktop();
+      
+      if (claudeResult.success) {
+        console.log(`   ✅ Claude Desktop: ${claudeResult.servers.length} servers`);
+      } else {
+        console.log(`   ⚠️  Claude Desktop: ${claudeResult.message}`);
+      }
+
+      // Discover available servers
+      console.log('   → Discovering MCP servers...');
+      const servers = await this.mcpDiscovery.discoverAll();
+      console.log(`   ✅ Discovered: ${servers.length} servers`);
+
+      // Auto-install recommended servers
+      if (process.env.AUTO_INSTALL_MCP === 'true') {
+        console.log('   → Auto-installing recommended servers...');
+        await this.mcpDiscovery.autoInstallRecommended();
+        console.log('   ✅ Auto-install completed');
+      } else {
+        console.log('   ℹ️  Auto-install disabled (set AUTO_INSTALL_MCP=true)');
+      }
+
+      console.log('✅ MCP ecosystem ready');
+    } catch (error) {
+      console.error('❌ MCP init failed:', error.message);
+      console.error('   Stack:', error.stack);
+      console.log('⚠️  Continuing without MCP (non-critical)');
+    }
+  }
+
   // ═══════════════════════════════════════════════════════════
   // HEALTH CHECK
   // ═══════════════════════════════════════════════════════════
 
   async healthCheck() {
+    const mcpStatus = this.mcpDiscovery.getStatus();
+
     return {
       success: true,
       status: 'healthy',
@@ -114,6 +157,11 @@ export class BackendService {
       services: {
         database: this.db ? 'connected' : 'unavailable',
         groq: this.groq ? 'connected' : 'unavailable',
+        mcp: {
+          available: mcpStatus.totalAvailable,
+          installed: mcpStatus.installed.length,
+          categories: mcpStatus.categories
+        },
         workers: Array.from(this.workers.values()).map(w => ({
           id: w.id,
           status: w.status
@@ -416,25 +464,47 @@ export class BackendService {
   async saveCredential(data) {
     const { platform, key, publicationId } = data;
 
+    console.log(`💾 Saving credential for ${platform}`);
+    console.log(`   Key length: ${key?.length || 0}`);
+    console.log(`   Has publicationId: ${!!publicationId}`);
+
     if (this.db) {
       try {
         const metadata = publicationId ? JSON.stringify({ publicationId }) : null;
 
+        console.log(`   → Writing to database...`);
         await this.db.execute({
           sql: 'INSERT OR REPLACE INTO credentials (platform, api_key, metadata) VALUES (?, ?, ?)',
           args: [platform, key, metadata]
         });
+        
+        console.log(`   ✅ Database write successful`);
+
+        // Verify write
+        const verify = await this.db.execute({
+          sql: 'SELECT * FROM credentials WHERE platform = ?',
+          args: [platform]
+        });
+        
+        console.log(`   ✅ Verification: ${verify.rows.length} row(s) found`);
       } catch (error) {
-        console.warn('Failed to save credential:', error);
+        console.error(`   ❌ Database write failed:`, error);
+        console.error(`      Error details:`, error.message);
+        throw error;
       }
+    } else {
+      console.warn(`   ⚠️  No database available, using environment only`);
     }
 
     // Also save to environment variable for current session
     const envKey = `${platform.toUpperCase()}_API_KEY`;
     process.env[envKey] = key;
+    console.log(`   ✅ Environment variable set: ${envKey}`);
 
     if (publicationId) {
-      process.env[`${platform.toUpperCase()}_PUB_ID`] = publicationId;
+      const envPubKey = `${platform.toUpperCase()}_PUB_ID`;
+      process.env[envPubKey] = publicationId;
+      console.log(`   ✅ Environment variable set: ${envPubKey}`);
     }
   }
 
@@ -515,5 +585,35 @@ export class BackendService {
 
   sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // MCP MANAGEMENT
+  // ═══════════════════════════════════════════════════════════
+
+  async getMCPServers(filters = {}) {
+    if (filters.category) {
+      return await this.mcpDiscovery.getServersByCategory(filters.category);
+    }
+
+    if (filters.query) {
+      return await this.mcpDiscovery.searchServers(filters.query);
+    }
+
+    return this.mcpDiscovery.availableServers;
+  }
+
+  async installMCPServer(serverName) {
+    const server = this.mcpDiscovery.availableServers.find(s => s.name === serverName);
+    
+    if (!server) {
+      throw new Error(`Server ${serverName} not found`);
+    }
+
+    return await this.mcpDiscovery.installServer(server);
+  }
+
+  getMCPStatus() {
+    return this.mcpDiscovery.getStatus();
   }
 }
