@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workers | MCP Orchestrator</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0f;
+      color: #e8e8f0;
+      display: flex;
+      height: 100vh;
+    }
+
+    .sidebar {
+      width: 250px;
+      background: #1a1a24;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #2a2a38;
+    }
+
+    .logo {
+      font-size: 24px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 30px;
+    }
+
+    .nav-item {
+      padding: 12px 16px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #9090a8;
+      text-decoration: none;
+    }
+
+    .nav-item:hover, .nav-item.active {
+      background: rgba(102, 126, 234, 0.1);
+      color: #6b8cff;
+    }
+
+    .nav-item i {
+      width: 20px;
+    }
+
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 20px 30px;
+      background: #1a1a24;
+      border-bottom: 1px solid #2a2a38;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      color: #9090a8;
+      font-size: 14px;
+    }
+
+    .content {
+      flex: 1;
+      padding: 30px;
+      overflow-y: auto;
+    }
+
+    .workers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .worker-card {
+      background: #1a1a24;
+      border: 1px solid #2a2a38;
+      border-radius: 16px;
+      padding: 24px;
+      transition: transform 0.3s ease;
+    }
+
+    .worker-card:hover {
+      transform: translateY(-4px);
+    }
+
+    .worker-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .worker-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .worker-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+    }
+
+    .worker-name {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .worker-status {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .worker-status.idle {
+      background: rgba(144, 144, 168, 0.2);
+      color: #9090a8;
+    }
+
+    .worker-status.working {
+      background: rgba(107, 140, 255, 0.2);
+      color: #6b8cff;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    .worker-status.error {
+      background: rgba(255, 85, 85, 0.2);
+      color: #ff5555;
+    }
+
+    .worker-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      background: #0a0a0f;
+      padding: 12px;
+      border-radius: 8px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: #9090a8;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: #6b8cff;
+    }
+
+    .current-task {
+      background: #0a0a0f;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+
+    .task-label {
+      font-size: 12px;
+      color: #9090a8;
+      margin-bottom: 8px;
+    }
+
+    .task-name {
+      font-size: 14px;
+      color: #e8e8f0;
+    }
+
+    .worker-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .btn-secondary {
+      background: #2a2a38;
+      color: #e8e8f0;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #1a1a24;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #2a2a38;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <div class="logo">Nexus Studio</div>
+    
+    <a href="/" class="nav-item">
+      <i class="fa-solid fa-comments"></i>
+      <span>Chat</span>
+    </a>
+    
+    <a href="/workers.html" class="nav-item active">
+      <i class="fa-solid fa-robot"></i>
+      <span>Workers</span>
+    </a>
+    
+    <a href="/campaigns.html" class="nav-item">
+      <i class="fa-solid fa-bullhorn"></i>
+      <span>Campaigns</span>
+    </a>
+    
+    <a href="/settings.html" class="nav-item">
+      <i class="fa-solid fa-gear"></i>
+      <span>Settings</span>
+    </a>
+  </div>
+
+  <div class="main-content">
+    <div class="header">
+      <h1>Workers Monitoring</h1>
+      <p>Track your AI workers in real-time</p>
+    </div>
+
+    <div class="content">
+      <div class="workers-grid" id="workersGrid">
+        <!-- Workers will be loaded here -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function loadWorkers() {
+      try {
+        const response = await fetch('/api/workers');
+        const data = await response.json();
+
+        if (data.success) {
+          renderWorkers(data.workers);
+        }
+      } catch (error) {
+        console.error('Failed to load workers:', error);
+      }
+    }
+
+    function renderWorkers(workers) {
+      const grid = document.getElementById('workersGrid');
+      grid.innerHTML = '';
+
+      workers.forEach(worker => {
+        const card = document.createElement('div');
+        card.className = 'worker-card';
+        
+        card.innerHTML = `
+          <div class="worker-header">
+            <div class="worker-title">
+              <div class="worker-icon">
+                <i class="${worker.icon}"></i>
+              </div>
+              <div class="worker-name">${worker.name}</div>
+            </div>
+            <div class="worker-status ${worker.status}">
+              <i class="fa-solid fa-circle"></i>
+              <span>${worker.status}</span>
+            </div>
+          </div>
+
+          <div class="worker-stats">
+            <div class="stat">
+              <div class="stat-label">Tasks Done</div>
+              <div class="stat-value">${worker.tasksCompleted}</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Success Rate</div>
+              <div class="stat-value">${worker.successRate}%</div>
+            </div>
+          </div>
+
+          ${worker.currentTask ? `
+            <div class="current-task">
+              <div class="task-label">Current Task</div>
+              <div class="task-name">${worker.currentTask}</div>
+            </div>
+          ` : ''}
+
+          <div class="worker-actions">
+            <button class="btn btn-primary" onclick="viewLogs('${worker.id}')">
+              <i class="fa-solid fa-list"></i>
+              <span>View Logs</span>
+            </button>
+            <button class="btn btn-secondary" onclick="restartWorker('${worker.id}')">
+              <i class="fa-solid fa-rotate-right"></i>
+              <span>Restart</span>
+            </button>
+          </div>
+        `;
+
+        grid.appendChild(card);
+      });
+    }
+
+    function viewLogs(workerId) {
+      alert(`Viewing logs for worker ${workerId}`);
+    }
+
+    function restartWorker(workerId) {
+      if (confirm(`Restart worker ${workerId}?`)) {
+        fetch(`/api/workers/${workerId}/restart`, { method: 'POST' })
+          .then(() => loadWorkers())
+          .catch(error => alert('Failed to restart worker'));
+      }
+    }
+
+    // Load workers on page load
+    loadWorkers();
+
+    // Refresh every 5 seconds
+    setInterval(loadWorkers, 5000);
+  </script>
+</body>
+</html>
