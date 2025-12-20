@@ -46,33 +46,40 @@ export class MCPDiscovery {
   // ═══════════════════════════════════════════════════════════
 
   async fetchOfficialServers() {
-    const headers = {};
-    
-    if (process.env.GITHUB_TOKEN) {
-      headers.Authorization = `token ${process.env.GITHUB_TOKEN}`;
+    try {
+      const headers = {};
+      
+      if (process.env.GITHUB_TOKEN) {
+        headers.Authorization = `token ${process.env.GITHUB_TOKEN}`;
+      }
+
+      console.log('   → Fetching GitHub official servers...');
+      const response = await fetch(this.registries.official, { headers });
+      
+      if (!response.ok) {
+        throw new Error(`GitHub API error: ${response.statusText}`);
+      }
+
+      const repos = await response.json();
+      console.log(`   ✅ GitHub: ${repos.length} repositories found`);
+
+      return repos
+        .filter(repo => repo.name.includes('server') || repo.name.includes('mcp'))
+        .map(repo => ({
+          name: repo.name,
+          displayName: this.formatName(repo.name),
+          repo: repo.html_url,
+          description: repo.description,
+          stars: repo.stargazers_count,
+          official: true,
+          registry: 'github-official',
+          installCommand: `npx -y ${repo.name}`,
+          category: this.detectCategory(repo.name, repo.description)
+        }));
+    } catch (error) {
+      console.error('   ❌ GitHub fetch failed:', error.message);
+      return [];
     }
-
-    const response = await fetch(this.registries.official, { headers });
-    
-    if (!response.ok) {
-      throw new Error(`GitHub API error: ${response.statusText}`);
-    }
-
-    const repos = await response.json();
-
-    return repos
-      .filter(repo => repo.name.includes('server') || repo.name.includes('mcp'))
-      .map(repo => ({
-        name: repo.name,
-        displayName: this.formatName(repo.name),
-        repo: repo.html_url,
-        description: repo.description,
-        stars: repo.stargazers_count,
-        official: true,
-        registry: 'github-official',
-        installCommand: `npx -y ${repo.name}`,
-        category: this.detectCategory(repo.name, repo.description)
-      }));
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -80,25 +87,32 @@ export class MCPDiscovery {
   // ═══════════════════════════════════════════════════════════
 
   async fetchCommunityServers() {
-    const response = await fetch(this.registries.community);
-    
-    if (!response.ok) {
-      throw new Error(`mcpservers.org API error: ${response.statusText}`);
+    try {
+      console.log('   → Fetching mcpservers.org community...');
+      const response = await fetch(this.registries.community);
+      
+      if (!response.ok) {
+        throw new Error(`mcpservers.org API error: ${response.statusText}`);
+      }
+
+      const servers = await response.json();
+      console.log(`   ✅ Community: ${servers.length} servers found`);
+
+      return servers.map(server => ({
+        name: server.name,
+        displayName: server.displayName || server.name,
+        repo: server.repo || server.url,
+        description: server.description,
+        stars: server.stars || 0,
+        official: server.official || false,
+        registry: 'mcpservers-org',
+        installCommand: server.installCommand || `npx -y ${server.name}`,
+        category: server.category || 'other'
+      }));
+    } catch (error) {
+      console.error('   ❌ Community fetch failed:', error.message);
+      return [];
     }
-
-    const servers = await response.json();
-
-    return servers.map(server => ({
-      name: server.name,
-      displayName: server.displayName || server.name,
-      repo: server.repo || server.url,
-      description: server.description,
-      stars: server.stars || 0,
-      official: server.official || false,
-      registry: 'mcpservers-org',
-      installCommand: server.installCommand || `npx -y ${server.name}`,
-      category: server.category || 'other'
-    }));
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -106,26 +120,33 @@ export class MCPDiscovery {
   // ═══════════════════════════════════════════════════════════
 
   async fetchFeaturedServers() {
-    const response = await fetch(this.registries.featured);
-    
-    if (!response.ok) {
-      throw new Error(`Featured API error: ${response.statusText}`);
+    try {
+      console.log('   → Fetching featured servers...');
+      const response = await fetch(this.registries.featured);
+      
+      if (!response.ok) {
+        throw new Error(`Featured API error: ${response.statusText}`);
+      }
+
+      const servers = await response.json();
+      console.log(`   ✅ Featured: ${servers.length} servers found`);
+
+      return servers.map(server => ({
+        name: server.name,
+        displayName: server.displayName || server.name,
+        repo: server.repo || server.url,
+        description: server.description,
+        stars: server.stars || 0,
+        official: true,
+        registry: 'featured',
+        installCommand: server.installCommand || `npx -y ${server.name}`,
+        category: server.category || 'featured',
+        featured: true
+      }));
+    } catch (error) {
+      console.error('   ❌ Featured fetch failed:', error.message);
+      return [];
     }
-
-    const servers = await response.json();
-
-    return servers.map(server => ({
-      name: server.name,
-      displayName: server.displayName || server.name,
-      repo: server.repo || server.url,
-      description: server.description,
-      stars: server.stars || 0,
-      official: true,
-      registry: 'featured',
-      installCommand: server.installCommand || `npx -y ${server.name}`,
-      category: server.category || 'featured',
-      featured: true
-    }));
   }
 
   // ═══════════════════════════════════════════════════════════
