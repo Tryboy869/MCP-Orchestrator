@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campaigns | MCP Orchestrator</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0f;
+      color: #e8e8f0;
+      display: flex;
+      height: 100vh;
+    }
+
+    .sidebar {
+      width: 250px;
+      background: #1a1a24;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #2a2a38;
+    }
+
+    .logo {
+      font-size: 24px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 30px;
+    }
+
+    .nav-item {
+      padding: 12px 16px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #9090a8;
+      text-decoration: none;
+    }
+
+    .nav-item:hover, .nav-item.active {
+      background: rgba(102, 126, 234, 0.1);
+      color: #6b8cff;
+    }
+
+    .nav-item i {
+      width: 20px;
+    }
+
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 20px 30px;
+      background: #1a1a24;
+      border-bottom: 1px solid #2a2a38;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header-left h1 {
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .header-left p {
+      color: #9090a8;
+      font-size: 14px;
+    }
+
+    .btn-create {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-create:hover {
+      transform: translateY(-2px);
+    }
+
+    .content {
+      flex: 1;
+      padding: 30px;
+      overflow-y: auto;
+    }
+
+    .campaigns-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .campaign-card {
+      background: #1a1a24;
+      border: 1px solid #2a2a38;
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      gap: 20px;
+      transition: transform 0.3s ease;
+    }
+
+    .campaign-card:hover {
+      transform: translateX(4px);
+    }
+
+    .campaign-icon {
+      width: 50px;
+      height: 50px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      flex-shrink: 0;
+    }
+
+    .campaign-content {
+      flex: 1;
+    }
+
+    .campaign-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .campaign-meta {
+      color: #9090a8;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .campaign-platforms {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .platform-badge {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(102, 126, 234, 0.2);
+      color: #6b8cff;
+    }
+
+    .campaign-stats {
+      display: flex;
+      gap: 24px;
+      padding-top: 12px;
+      border-top: 1px solid #2a2a38;
+      margin-top: 12px;
+    }
+
+    .stat-item {
+      font-size: 13px;
+      color: #9090a8;
+    }
+
+    .stat-item strong {
+      color: #e8e8f0;
+      margin-right: 4px;
+    }
+
+    .campaign-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .btn-action {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .btn-view {
+      background: #2a2a38;
+      color: #e8e8f0;
+    }
+
+    .btn-view:hover {
+      background: #3a3a48;
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.8);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal.active {
+      display: flex;
+    }
+
+    .modal-content {
+      background: #1a1a24;
+      border-radius: 16px;
+      padding: 30px;
+      max-width: 600px;
+      width: 90%;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .modal-header h2 {
+      font-size: 24px;
+    }
+
+    .btn-close {
+      background: none;
+      border: none;
+      color: #9090a8;
+      font-size: 24px;
+      cursor: pointer;
+      padding: 0;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-close:hover {
+      background: #2a2a38;
+      color: #e8e8f0;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1px solid #2a2a38;
+      border-radius: 8px;
+      background: #0a0a0f;
+      color: #e8e8f0;
+      font-size: 15px;
+      outline: none;
+      transition: border 0.3s ease;
+    }
+
+    .form-input:focus {
+      border-color: #6b8cff;
+    }
+
+    textarea.form-input {
+      min-height: 100px;
+      resize: vertical;
+    }
+
+    .checkbox-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .checkbox-item input {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .btn-submit:hover {
+      transform: translateY(-2px);
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #1a1a24;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #2a2a38;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <div class="logo">Nexus Studio</div>
+    
+    <a href="/" class="nav-item">
+      <i class="fa-solid fa-comments"></i>
+      <span>Chat</span>
+    </a>
+    
+    <a href="/workers.html" class="nav-item">
+      <i class="fa-solid fa-robot"></i>
+      <span>Workers</span>
+    </a>
+    
+    <a href="/campaigns.html" class="nav-item active">
+      <i class="fa-solid fa-bullhorn"></i>
+      <span>Campaigns</span>
+    </a>
+    
+    <a href="/settings.html" class="nav-item">
+      <i class="fa-solid fa-gear"></i>
+      <span>Settings</span>
+    </a>
+  </div>
+
+  <div class="main-content">
+    <div class="header">
+      <div class="header-left">
+        <h1>Marketing Campaigns</h1>
+        <p>Automate your content distribution</p>
+      </div>
+      <button class="btn-create" onclick="openModal()">
+        <i class="fa-solid fa-plus"></i>
+        <span>New Campaign</span>
+      </button>
+    </div>
+
+    <div class="content">
+      <div class="campaigns-list" id="campaignsList">
+        <!-- Campaigns will be loaded here -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="campaignModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>New Campaign</h2>
+        <button class="btn-close" onclick="closeModal()">
+          <i class="fa-solid fa-times"></i>
+        </button>
+      </div>
+
+      <form onsubmit="createCampaign(event)">
+        <div class="form-group">
+          <label class="form-label">Title</label>
+          <input type="text" class="form-input" id="campaignTitle" required placeholder="Campaign title">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea class="form-input" id="campaignDescription" required placeholder="Describe your campaign"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">URL</label>
+          <input type="url" class="form-input" id="campaignUrl" placeholder="https://example.com">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Platforms</label>
+          <div class="checkbox-group">
+            <div class="checkbox-item">
+              <input type="checkbox" id="platform-devto" value="devto" checked>
+              <label for="platform-devto">Dev.to</label>
+            </div>
+            <div class="checkbox-item">
+              <input type="checkbox" id="platform-hashnode" value="hashnode" checked>
+              <label for="platform-hashnode">Hashnode</label>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-submit">
+          <i class="fa-solid fa-rocket"></i> Launch Campaign
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    async function loadCampaigns() {
+      try {
+        const response = await fetch('/api/campaigns');
+        const data = await response.json();
+
+        if (data.success) {
+          renderCampaigns(data.campaigns);
+        }
+      } catch (error) {
+        console.error('Failed to load campaigns:', error);
+      }
+    }
+
+    function renderCampaigns(campaigns) {
+      const list = document.getElementById('campaignsList');
+      
+      if (campaigns.length === 0) {
+        list.innerHTML = `
+          <div style="text-align: center; padding: 60px 20px; color: #9090a8;">
+            <i class="fa-solid fa-bullhorn" style="font-size: 48px; margin-bottom: 16px; opacity: 0.5;"></i>
+            <p>No campaigns yet. Create your first campaign!</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = '';
+
+      campaigns.forEach(campaign => {
+        const card = document.createElement('div');
+        card.className = 'campaign-card';
+        
+        card.innerHTML = `
+          <div class="campaign-icon">
+            <i class="fa-solid fa-bullhorn"></i>
+          </div>
+
+          <div class="campaign-content">
+            <div class="campaign-title">${campaign.title}</div>
+            <div class="campaign-meta">Created ${new Date(campaign.createdAt).toLocaleDateString()}</div>
+            
+            <div class="campaign-platforms">
+              ${campaign.platforms.map(p => `<span class="platform-badge">${p}</span>`).join('')}
+            </div>
+
+            <div class="campaign-stats">
+              <div class="stat-item"><strong>Views:</strong> ${campaign.views || 0}</div>
+              <div class="stat-item"><strong>Clicks:</strong> ${campaign.clicks || 0}</div>
+              <div class="stat-item"><strong>Engagement:</strong> ${campaign.engagement || 0}</div>
+            </div>
+          </div>
+
+          <div class="campaign-actions">
+            <button class="btn-action btn-view" onclick="viewCampaign('${campaign.id}')">
+              <i class="fa-solid fa-eye"></i> View
+            </button>
+          </div>
+        `;
+
+        list.appendChild(card);
+      });
+    }
+
+    function openModal() {
+      document.getElementById('campaignModal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('campaignModal').classList.remove('active');
+    }
+
+    async function createCampaign(event) {
+      event.preventDefault();
+
+      const title = document.getElementById('campaignTitle').value;
+      const description = document.getElementById('campaignDescription').value;
+      const url = document.getElementById('campaignUrl').value;
+      
+      const platforms = [];
+      if (document.getElementById('platform-devto').checked) platforms.push('devto');
+      if (document.getElementById('platform-hashnode').checked) platforms.push('hashnode');
+
+      try {
+        const response = await fetch('/api/campaigns', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, description, url, platforms })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          closeModal();
+          loadCampaigns();
+          alert('Campaign created successfully!');
+        } else {
+          alert('Failed to create campaign: ' + data.message);
+        }
+      } catch (error) {
+        alert('Network error: ' + error.message);
+      }
+    }
+
+    function viewCampaign(id) {
+      alert(`Viewing campaign ${id}`);
+    }
+
+    // Load campaigns on page load
+    loadCampaigns();
+  </script>
+</body>
+</html>
