@@ -406,13 +406,24 @@
 
           <div class="form-group">
             <label class="form-label">Publication ID</label>
-            <input type="text" class="form-input" id="hashnode-pub" placeholder="...">
+            <input type="text" class="form-input" id="hashnode-pub" placeholder="your-publication-id">
+            <div class="help-text">
+              <strong>How to find your Publication ID:</strong><br>
+              1. Go to <a href="https://hashnode.com/settings/blogs" target="_blank">hashnode.com/settings/blogs</a><br>
+              2. Click on your blog<br>
+              3. The ID is in the URL: <code>hashnode.com/settings/blogs/<strong>[YOUR-ID]</strong></code><br>
+              4. Or use the GraphQL query below to fetch it automatically
+            </div>
           </div>
 
           <div class="credential-actions">
             <button class="btn btn-save" onclick="saveCredential('hashnode')">
               <i class="fa-solid fa-floppy-disk"></i>
               <span>Save</span>
+            </button>
+            <button class="btn btn-test" onclick="fetchHashnodePublicationId()">
+              <i class="fa-solid fa-search"></i>
+              <span>Auto-Fetch ID</span>
             </button>
             <button class="btn btn-test" onclick="testCredential('hashnode')">
               <i class="fa-solid fa-flask"></i>
@@ -506,6 +517,54 @@
         }
       } catch (error) {
         alert('Test failed: ' + error.message);
+      }
+    }
+
+    async function fetchHashnodePublicationId() {
+      const keyInput = document.getElementById('hashnode-key');
+      const key = keyInput.value.trim();
+
+      if (!key || key === '••••••••••••••') {
+        alert('Please enter your Hashnode API key first');
+        return;
+      }
+
+      try {
+        const query = `
+          query {
+            me {
+              publications(first: 1) {
+                edges {
+                  node {
+                    id
+                    title
+                  }
+                }
+              }
+            }
+          }
+        `;
+
+        const response = await fetch('https://gql.hashnode.com', {
+          method: 'POST',
+          headers: {
+            'Authorization': key,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ query })
+        });
+
+        const data = await response.json();
+
+        if (data.data?.me?.publications?.edges?.length > 0) {
+          const pub = data.data.me.publications.edges[0].node;
+          document.getElementById('hashnode-pub').value = pub.id;
+          alert(`Publication ID found: ${pub.title}\nID: ${pub.id}`);
+        } else {
+          alert('No publication found. Make sure you have created a blog on Hashnode.');
+        }
+      } catch (error) {
+        alert('Failed to fetch publication ID: ' + error.message);
       }
     }
 
