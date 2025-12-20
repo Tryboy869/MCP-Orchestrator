@@ -16,7 +16,14 @@ export class AuthMiddleware {
       const sessionToken = req.headers['x-session-token'] || 
                           req.cookies?.sessionToken;
 
+      console.log('🔒 Auth check:', {
+        path: req.path,
+        hasToken: !!sessionToken,
+        token: sessionToken ? sessionToken.substring(0, 8) + '...' : 'none'
+      });
+
       if (!sessionToken) {
+        console.log('   ❌ No session token');
         return res.status(401).json({
           success: false,
           message: 'Authentication required'
@@ -26,6 +33,7 @@ export class AuthMiddleware {
       const session = this.sessions.get(sessionToken);
 
       if (!session || this.isExpired(session)) {
+        console.log('   ❌ Invalid or expired session');
         this.sessions.delete(sessionToken);
         return res.status(401).json({
           success: false,
@@ -36,6 +44,8 @@ export class AuthMiddleware {
       // Update last activity
       session.lastActivity = Date.now();
       req.user = session.user;
+      
+      console.log('   ✅ Auth successful:', session.user.name);
 
       next();
     };
@@ -46,7 +56,12 @@ export class AuthMiddleware {
   // ═══════════════════════════════════════════════════════════
 
   async login(password) {
+    console.log('🔐 Login attempt');
+    console.log('   Expected password length:', this.adminPassword.length);
+    console.log('   Provided password length:', password?.length || 0);
+    
     if (password !== this.adminPassword) {
+      console.log('   ❌ Invalid password');
       return {
         success: false,
         message: 'Invalid password'
@@ -70,6 +85,8 @@ export class AuthMiddleware {
     this.sessions.set(sessionToken, session);
 
     console.log('✅ Admin logged in');
+    console.log('   Session token:', sessionToken.substring(0, 8) + '...');
+    console.log('   Active sessions:', this.sessions.size);
 
     return {
       success: true,
