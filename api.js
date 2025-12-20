@@ -13,6 +13,29 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Middleware de logging détaillé
+app.use((req, res, next) => {
+  const start = Date.now();
+  const ip = req.ip || req.connection.remoteAddress;
+  
+  console.log(`\n📥 ${req.method} ${req.path}`);
+  console.log(`   IP: ${ip}`);
+  console.log(`   Headers: ${JSON.stringify(req.headers['x-session-token'] ? '***' : 'none')}`);
+  if (req.body && Object.keys(req.body).length > 0) {
+    console.log(`   Body: ${JSON.stringify(req.body, null, 2)}`);
+  }
+  
+  // Intercepter la réponse
+  const originalSend = res.send;
+  res.send = function(data) {
+    const duration = Date.now() - start;
+    console.log(`📤 ${req.method} ${req.path} → ${res.statusCode} (${duration}ms)`);
+    originalSend.call(this, data);
+  };
+  
+  next();
+});
+
 // Middleware
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(__dirname));
@@ -108,14 +131,18 @@ app.get('/api/health', async (req, res) => {
 // Chat - Orchestrate Feature Request
 app.post('/api/orchestrate', auth.protect(), async (req, res) => {
   try {
-    console.log('📥 Feature request:', req.body.request);
+    console.log('🎯 Orchestration request received');
+    console.log('   Request:', req.body.request);
+    console.log('   User:', req.user);
     
     const result = await backend.orchestrateFeature(req.body.request);
     
     console.log('✅ Orchestration completed');
+    console.log('   Tasks:', result.tasks?.length || 0);
     res.json(result);
   } catch (error) {
     console.error('❌ Orchestration error:', error);
+    console.error('   Stack:', error.stack);
     res.status(500).json({ success: false, message: error.message });
   }
 });
@@ -186,16 +213,20 @@ app.get('/api/credentials', async (req, res) => {
 });
 
 // Credentials - Save
-app.post('/api/credentials', async (req, res) => {
+app.post('/api/credentials', auth.protect(), async (req, res) => {
   try {
-    console.log('🔑 Saving credential:', req.body.platform);
+    console.log('🔑 Saving credential');
+    console.log('   Platform:', req.body.platform);
+    console.log('   Has key:', !!req.body.key);
+    console.log('   User:', req.user);
     
     await backend.saveCredential(req.body);
     
-    console.log('✅ Credential saved');
+    console.log('✅ Credential saved successfully');
     res.json({ success: true });
   } catch (error) {
-    console.error('❌ Credential error:', error);
+    console.error('❌ Credential save error:', error);
+    console.error('   Stack:', error.stack);
     res.status(500).json({ success: false, message: error.message });
   }
 });
