@@ -1,11 +1,9 @@
-// api.js - MCP ORCHESTRATOR API GATEWAY (FIXED)
-// Architecture NEXUS AXION - Auth corrigé
+// api.js - API GATEWAY AVEC CHAT CONVERSATIONNEL
 
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { BackendService } from './server.js';
-import { AuthMiddleware } from './auth-middleware.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,7 +21,10 @@ app.use((req, res, next) => {
   console.log(`   Headers: ${req.headers['x-session-token'] ? '***' : 'none'}`);
 
   if (req.body && Object.keys(req.body).length > 0) {
-    console.log(`   Body: ${JSON.stringify(req.body, null, 2)}`);
+    const bodyLog = { ...req.body };
+    if (bodyLog.password) bodyLog.password = '***';
+    if (bodyLog.key) bodyLog.key = '***';
+    console.log(`   Body:`, bodyLog);
   }
 
   const originalSend = res.send;
@@ -40,16 +41,14 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(__dirname));
 
-// Backend Service & Auth
+// Backend Service
 let backend;
-const auth = new AuthMiddleware();
 
 async function initBackend() {
   console.log('🔧 Initializing backend service...');
   try {
     backend = new BackendService();
     await backend.init();
-    auth.startCleanup();
     console.log('✅ Backend service ready\n');
   } catch (error) {
     console.error('❌ Backend init failed:', error);
@@ -58,7 +57,7 @@ async function initBackend() {
 }
 
 // ═══════════════════════════════════════════════════════════
-// FRONTEND PAGES (NO AUTH REQUIRED)
+// FRONTEND PAGES
 // ═══════════════════════════════════════════════════════════
 
 app.get('/', (req, res) => {
@@ -82,13 +81,13 @@ app.get('/mcp-servers.html', (req, res) => {
 });
 
 // ═══════════════════════════════════════════════════════════
-// AUTH ENDPOINTS (PUBLIC)
+// AUTH ENDPOINTS
 // ═══════════════════════════════════════════════════════════
 
 app.post('/api/auth/login', async (req, res) => {
   try {
     console.log('🔐 Login attempt');
-    const result = await auth.login(req.body.password);
+    const result = await backend.login(req.body.password);
     
     if (result.success) {
       console.log(`✅ Login successful: ${result.user.name}`);
@@ -111,7 +110,7 @@ app.post('/api/auth/logout', async (req, res) => {
     const sessionToken = req.headers['x-session-token'];
     console.log('👋 Logout request');
     
-    const result = auth.logout(sessionToken);
+    const result = backend.logout(sessionToken);
     res.json(result);
   } catch (error) {
     res.status(500).json({ 
@@ -124,7 +123,7 @@ app.post('/api/auth/logout', async (req, res) => {
 app.get('/api/auth/verify', async (req, res) => {
   try {
     const sessionToken = req.headers['x-session-token'];
-    const result = auth.verifySession(sessionToken);
+    const result = backend.verifySession(sessionToken);
 
     if (!result.valid) {
       return res.status(401).json(result);
@@ -140,7 +139,7 @@ app.get('/api/auth/verify', async (req, res) => {
 });
 
 // ═══════════════════════════════════════════════════════════
-// PUBLIC ENDPOINTS (No Auth)
+// PUBLIC ENDPOINTS
 // ═══════════════════════════════════════════════════════════
 
 app.get('/api/health', async (req, res) => {
@@ -155,7 +154,6 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Credentials status (public - no sensitive data)
 app.get('/api/credentials', async (req, res) => {
   try {
     const credentials = await backend.getCredentialsStatus();
@@ -169,27 +167,48 @@ app.get('/api/credentials', async (req, res) => {
 });
 
 // ═══════════════════════════════════════════════════════════
-// PROTECTED ENDPOINTS (Auth Required)
+// CHAT CONVERSATIONNEL (NOUVEAU - PROTECTED)
 // ═══════════════════════════════════════════════════════════
 
-// Chat - Orchestrate
-app.post('/api/orchestrate', auth.protect(), async (req, res) => {
+app.post('/api/chat', backend.protect(), async (req, res) => {
   try {
-    console.log('🎯 Orchestration request');
+    console.log('💬 Chat conversationnel request');
     console.log(`   User: ${req.user.name}`);
-    console.log(`   Request: ${req.body.request}`);
+    console.log(`   Message: "${req.body.message}"`);
 
-    if (!req.body.request) {
+    if (!req.body.message) {
       return res.status(400).json({
         success: false,
-        message: 'Request text is required'
+        message: 'Message is required'
       });
     }
 
-    const result = await backend.orchestrateFeature(req.body.request);
+    const result = await backend.chatConversational(
+      req.body.message,
+      req.user.id
+    );
 
-    console.log(`✅ Orchestration completed`);
-    console.log(`   Tasks: ${result.tasks?.length || 0}`);
+    console.log(`✅ Chat response type: ${result.type}`);
+
+    res.json(result);
+  } catch (error) {
+    console.error('❌ Chat error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: error.message 
+    });
+  }
+});
+
+// Legacy orchestrate endpoint (redirige vers chat)
+app.post('/api/orchestrate', backend.protect(), async (req, res) => {
+  try {
+    console.log('⚠️  Legacy /api/orchestrate called, redirecting to /api/chat');
+    
+    const result = await backend.chatConversational(
+      req.body.request,
+      req.user.id
+    );
 
     res.json(result);
   } catch (error) {
@@ -201,8 +220,11 @@ app.post('/api/orchestrate', auth.protect(), async (req, res) => {
   }
 });
 
-// Chat - History
-app.get('/api/history', auth.protect(), async (req, res) => {
+// ═══════════════════════════════════════════════════════════
+// PROTECTED ENDPOINTS
+// ═══════════════════════════════════════════════════════════
+
+app.get('/api/history', backend.protect(), async (req, res) => {
   try {
     console.log('📜 Loading chat history');
     const history = await backend.getChatHistory();
@@ -218,8 +240,7 @@ app.get('/api/history', auth.protect(), async (req, res) => {
   }
 });
 
-// Workers - Get Status
-app.get('/api/workers', auth.protect(), async (req, res) => {
+app.get('/api/workers', backend.protect(), async (req, res) => {
   try {
     const workers = await backend.getWorkers();
     res.json({ success: true, workers });
@@ -231,8 +252,7 @@ app.get('/api/workers', auth.protect(), async (req, res) => {
   }
 });
 
-// Workers - Restart
-app.post('/api/workers/:id/restart', auth.protect(), async (req, res) => {
+app.post('/api/workers/:id/restart', backend.protect(), async (req, res) => {
   try {
     console.log(`🔄 Restarting worker: ${req.params.id}`);
     await backend.restartWorker(req.params.id);
@@ -245,8 +265,7 @@ app.post('/api/workers/:id/restart', auth.protect(), async (req, res) => {
   }
 });
 
-// Campaigns - List
-app.get('/api/campaigns', auth.protect(), async (req, res) => {
+app.get('/api/campaigns', backend.protect(), async (req, res) => {
   try {
     const campaigns = await backend.getCampaigns();
     res.json({ success: true, campaigns });
@@ -258,8 +277,7 @@ app.get('/api/campaigns', auth.protect(), async (req, res) => {
   }
 });
 
-// Campaigns - Create
-app.post('/api/campaigns', auth.protect(), async (req, res) => {
+app.post('/api/campaigns', backend.protect(), async (req, res) => {
   try {
     console.log('📢 Creating campaign');
     console.log(`   Title: ${req.body.title}`);
@@ -278,8 +296,7 @@ app.post('/api/campaigns', auth.protect(), async (req, res) => {
   }
 });
 
-// Credentials - Save (PROTECTED)
-app.post('/api/credentials', auth.protect(), async (req, res) => {
+app.post('/api/credentials', backend.protect(), async (req, res) => {
   try {
     console.log('🔑 Saving credential');
     console.log(`   Platform: ${req.body.platform}`);
@@ -305,8 +322,7 @@ app.post('/api/credentials', auth.protect(), async (req, res) => {
   }
 });
 
-// Credentials - Test
-app.post('/api/credentials/:platform/test', auth.protect(), async (req, res) => {
+app.post('/api/credentials/:platform/test', backend.protect(), async (req, res) => {
   try {
     console.log(`🧪 Testing credential: ${req.params.platform}`);
     
@@ -327,8 +343,7 @@ app.post('/api/credentials/:platform/test', auth.protect(), async (req, res) => 
   }
 });
 
-// MCP - Get Servers
-app.get('/api/mcp/servers', auth.protect(), async (req, res) => {
+app.get('/api/mcp/servers', backend.protect(), async (req, res) => {
   try {
     const filters = {
       category: req.query.category,
@@ -345,8 +360,7 @@ app.get('/api/mcp/servers', auth.protect(), async (req, res) => {
   }
 });
 
-// MCP - Status
-app.get('/api/mcp/status', auth.protect(), async (req, res) => {
+app.get('/api/mcp/status', backend.protect(), async (req, res) => {
   try {
     const status = backend.getMCPStatus();
     res.json({ success: true, status });
@@ -358,8 +372,7 @@ app.get('/api/mcp/status', auth.protect(), async (req, res) => {
   }
 });
 
-// MCP - Install Server
-app.post('/api/mcp/install', auth.protect(), async (req, res) => {
+app.post('/api/mcp/install', backend.protect(), async (req, res) => {
   try {
     console.log(`📦 Installing MCP server: ${req.body.serverName}`);
     
@@ -412,6 +425,7 @@ async function startServer() {
    MCP ORCHESTRATOR - NEXUS STUDIO
    
    Server:     http://0.0.0.0:${PORT}
+   Mode:       Conversational AI ✨
    Frontend:   *.html (Multi-pages)
    Backend:    server.js
    Gateway:    api.js (This file)
