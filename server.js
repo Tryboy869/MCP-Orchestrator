@@ -1,12 +1,629 @@
-// server.js - MCP ORCHESTRATOR BACKEND (FIXED)
-// Architecture NEXUS AXION - Bugs corrigés
+// server.js - BACKEND UNIFIÉ (MCP + Auth + Orchestrator + DB)
+// Tout-en-un pour simplifier
 
 import { createClient } from '@libsql/client';
 import Groq from 'groq-sdk';
 import dotenv from 'dotenv';
-import { MCPDiscovery } from './mcp-discovery.js';
 
 dotenv.config();
+
+// ═══════════════════════════════════════════════════════════
+// AUTH MIDDLEWARE (Intégré)
+// ═══════════════════════════════════════════════════════════
+
+class AuthMiddleware {
+  constructor() {
+    this.sessions = new Map();
+    this.adminPassword = process.env.ADMIN_PASSWORD || 'nexus-studio-2024';
+    this.sessionDuration = 24 * 60 * 60 * 1000; // 24h
+  }
+
+  async login(password) {
+    if (password !== this.adminPassword) {
+      return { success: false, message: 'Invalid password' };
+    }
+
+    const sessionToken = this.generateToken();
+    const user = { id: 'admin', name: 'Admin' };
+
+    this.sessions.set(sessionToken, {
+      user,
+      createdAt: Date.now(),
+      expiresAt: Date.now() + this.sessionDuration
+    });
+
+    return {
+      success: true,
+      sessionToken,
+      user
+    };
+  }
+
+  logout(sessionToken) {
+    if (sessionToken && this.sessions.has(sessionToken)) {
+      this.sessions.delete(sessionToken);
+      return { success: true };
+    }
+    return { success: false };
+  }
+
+  verifySession(sessionToken) {
+    if (!sessionToken) {
+      return { valid: false, message: 'No session token' };
+    }
+
+    const session = this.sessions.get(sessionToken);
+
+    if (!session) {
+      return { valid: false, message: 'Session not found' };
+    }
+
+    if (Date.now() > session.expiresAt) {
+      this.sessions.delete(sessionToken);
+      return { valid: false, message: 'Session expired' };
+    }
+
+    return { valid: true, user: session.user };
+  }
+
+  protect() {
+    return (req, res, next) => {
+      const sessionToken = req.headers['x-session-token'];
+      const result = this.verifySession(sessionToken);
+
+      if (!result.valid) {
+        return res.status(401).json(result);
+      }
+
+      req.user = result.user;
+      next();
+    };
+  }
+
+  generateToken() {
+    return Array.from({ length: 32 }, () => 
+      Math.random().toString(36)[2]
+    ).join('');
+  }
+
+  startCleanup() {
+    setInterval(() => {
+      const now = Date.now();
+      for (const [token, session] of this.sessions.entries()) {
+        if (now > session.expiresAt) {
+          this.sessions.delete(token);
+        }
+      }
+    }, 60 * 60 * 1000); // Cleanup every hour
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// MCP DISCOVERY (Intégré)
+// ═══════════════════════════════════════════════════════════
+
+class MCPDiscovery {
+  constructor() {
+    this.registries = {
+      github: {
+        name: 'GitHub Official',
+        url: 'https://api.github.com/orgs/modelcontextprotocol/repos',
+        active: true
+      }
+    };
+
+    this.installedServers = new Set();
+    this.availableServers = [];
+  }
+
+  async discoverAll() {
+    console.log('🔍 Discovering MCP servers from registries...');
+
+    try {
+      const servers = await this.fetchGitHubServers();
+      this.availableServers = servers;
+
+      console.log(`✅ Discovered ${servers.length} MCP servers`);
+      return servers;
+    } catch (error) {
+      console.error('❌ Discovery failed:', error.message);
+      return [];
+    }
+  }
+
+  async fetchGitHubServers() {
+    try {
+      console.log('   → Fetching GitHub official servers...');
+      
+      const headers = {
+        'Accept': 'application/vnd.github.v3+json'
+      };
+
+      if (process.env.GITHUB_TOKEN) {
+        headers['Authorization'] = `token ${process.env.GITHUB_TOKEN}`;
+      }
+
+      const response = await fetch(this.registries.github.url, { 
+        headers,
+        timeout: 10000 
+      });
+
+      if (!response.ok) {
+        throw new Error(`GitHub API ${response.status}`);
+      }
+
+      const repos = await response.json();
+
+      const servers = repos
+        .filter(repo => 
+          repo.name.includes('server') || 
+          repo.name.includes('mcp')
+        )
+        .map(repo => ({
+          name: repo.name,
+          displayName: this.formatName(repo.name),
+          repo: repo.html_url,
+          description: repo.description || 'No description',
+          stars: repo.stargazers_count || 0,
+          official: true,
+          registry: 'github',
+          installCommand: `npx -y @modelcontextprotocol/${repo.name}`,
+          category: this.detectCategory(repo.name, repo.description)
+        }));
+
+      console.log(`   ✅ GitHub: ${servers.length} servers`);
+      return servers;
+
+    } catch (error) {
+      console.error('   ❌ GitHub fetch failed:', error.message);
+      return [];
+    }
+  }
+
+  async searchServers(query) {
+    if (!this.availableServers.length) {
+      await this.discoverAll();
+    }
+
+    const lowerQuery = query.toLowerCase();
+
+    return this.availableServers.filter(server => 
+      server.name.toLowerCase().includes(lowerQuery) ||
+      server.displayName.toLowerCase().includes(lowerQuery) ||
+      server.description.toLowerCase().includes(lowerQuery)
+    );
+  }
+
+  async getServersByCategory(category) {
+    if (!this.availableServers.length) {
+      await this.discoverAll();
+    }
+
+    return this.availableServers.filter(server => 
+      server.category === category
+    );
+  }
+
+  getCategories() {
+    const categories = new Set(
+      this.availableServers.map(s => s.category)
+    );
+    return Array.from(categories).sort();
+  }
+
+  async autoInstallRecommended() {
+    const recommended = [
+      'github-mcp-server',
+      'filesystem-mcp-server',
+      'fetch-mcp-server'
+    ];
+
+    console.log('🚀 Auto-installing recommended MCP servers...');
+
+    let installed = 0;
+
+    for (const serverName of recommended) {
+      try {
+        const server = this.availableServers.find(s => 
+          s.name === serverName || s.name.includes(serverName)
+        );
+
+        if (server && !this.installedServers.has(serverName)) {
+          await this.installServer(server);
+          this.installedServers.add(serverName);
+          installed++;
+        }
+      } catch (error) {
+        console.error(`❌ Failed to install ${serverName}`);
+      }
+    }
+
+    console.log(`✅ Auto-install completed (${installed} servers)`);
+  }
+
+  async installServer(server) {
+    console.log(`📦 Installing ${server.name}...`);
+
+    return {
+      success: true,
+      server: server.name,
+      config: {
+        mcpServers: {
+          [server.name]: {
+            command: "npx",
+            args: ["-y", server.installCommand.split(' ').pop()],
+            env: {}
+          }
+        }
+      },
+      message: `Add this to Claude Desktop config`
+    };
+  }
+
+  async connectToClaudeDesktop() {
+    console.log('🔌 Connecting to Claude Desktop MCP...');
+
+    try {
+      const fs = await import('fs');
+      const os = await import('os');
+      const path = await import('path');
+
+      const home = os.homedir();
+      const claudeConfigPath = path.join(
+        home,
+        'Library',
+        'Application Support',
+        'Claude',
+        'claude_desktop_config.json'
+      );
+
+      if (fs.existsSync(claudeConfigPath)) {
+        const config = JSON.parse(fs.readFileSync(claudeConfigPath, 'utf8'));
+
+        if (config.mcpServers) {
+          const servers = Object.keys(config.mcpServers);
+          servers.forEach(s => this.installedServers.add(s));
+
+          return { success: true, servers, config: config.mcpServers };
+        }
+      }
+
+      return { success: false, message: 'Claude Desktop config not found' };
+
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  }
+
+  formatName(name) {
+    return name
+      .replace(/-mcp-server$/, '')
+      .replace(/-server$/, '')
+      .replace(/-/g, ' ')
+      .split(' ')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  }
+
+  detectCategory(name, description) {
+    const text = `${name} ${description}`.toLowerCase();
+
+    if (text.includes('github') || text.includes('git')) return 'version-control';
+    if (text.includes('database') || text.includes('sql')) return 'database';
+    if (text.includes('file')) return 'filesystem';
+    if (text.includes('cloud') || text.includes('aws')) return 'cloud';
+    if (text.includes('slack')) return 'communication';
+    if (text.includes('web') || text.includes('http')) return 'web';
+
+    return 'other';
+  }
+
+  getStatus() {
+    return {
+      totalAvailable: this.availableServers.length,
+      installed: Array.from(this.installedServers),
+      categories: this.getCategories(),
+      registries: ['github']
+    };
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// CONVERSATIONAL ORCHESTRATOR (Intégré)
+// ═══════════════════════════════════════════════════════════
+
+class ConversationalOrchestrator {
+  constructor(groqApiKey) {
+    this.groq = new Groq({ apiKey: groqApiKey });
+    this.conversationHistory = [];
+    this.currentPlan = null;
+    this.userContext = {
+      preferences: {},
+      projectState: {},
+      recentActions: []
+    };
+  }
+
+  async chat(userMessage) {
+    console.log('💬 Chat mode: Discussion naturelle');
+
+    this.conversationHistory.push({
+      role: 'user',
+      content: userMessage
+    });
+
+    const intent = this.detectIntent(userMessage);
+
+    if (intent.type === 'orchestration_trigger') {
+      console.log('🚀 Intention: Lancer orchestration');
+      return await this.executeOrchestration();
+    }
+
+    if (intent.type === 'planning') {
+      console.log('📋 Intention: Planification');
+      return await this.planFeature(userMessage);
+    }
+
+    console.log('💭 Mode conversation naturelle');
+    return await this.naturalConversation(userMessage);
+  }
+
+  detectIntent(message) {
+    const lowerMsg = message.toLowerCase();
+
+    const orchestrationTriggers = [
+      'go', 'lance', 'start', 'deploy', 'build it', 
+      'fais-le', 'execute', 'lets do it', 'do it',
+      'yes please', 'oui', 'ok go', 'proceed'
+    ];
+
+    if (orchestrationTriggers.some(trigger => 
+      lowerMsg === trigger || lowerMsg.includes(trigger)
+    )) {
+      return { type: 'orchestration_trigger' };
+    }
+
+    const featureKeywords = [
+      'add', 'create', 'build', 'make', 'implement',
+      'ajoute', 'crée', 'construis'
+    ];
+
+    if (featureKeywords.some(kw => lowerMsg.includes(kw))) {
+      return { type: 'planning', feature: message };
+    }
+
+    return { type: 'conversation' };
+  }
+
+  async naturalConversation(userMessage) {
+    const systemPrompt = `Tu es l'assistant IA de MCP Orchestrator.
+
+COMPORTEMENT :
+- Discute naturellement avec l'utilisateur
+- Pose des questions pour comprendre
+- Propose des idées
+- ATTENDS confirmation avant d'agir
+
+CONTEXTE :
+Conversation: ${this.conversationHistory.length} messages
+Plan actuel: ${this.currentPlan ? 'En cours' : 'Aucun'}
+
+RÈGLES :
+1. Sois naturel et conversationnel
+2. Pose des questions si besoin
+3. Récapitule le plan avant confirmation
+4. N'exécute JAMAIS sans trigger (go, lance, etc.)`;
+
+    try {
+      const response = await this.groq.chat.completions.create({
+        model: 'llama-3.3-70b-versatile',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          ...this.conversationHistory.slice(-10)
+        ],
+        temperature: 0.7,
+        max_tokens: 1000
+      });
+
+      const aiResponse = response.choices[0].message.content;
+
+      this.conversationHistory.push({
+        role: 'assistant',
+        content: aiResponse
+      });
+
+      return {
+        type: 'conversation',
+        message: aiResponse,
+        canOrchestrate: !!this.currentPlan
+      };
+
+    } catch (error) {
+      console.error('❌ Groq conversation error:', error);
+      return {
+        type: 'error',
+        message: "Désolé, problème de connexion. Réessaye ?"
+      };
+    }
+  }
+
+  async planFeature(featureRequest) {
+    console.log('📋 Planification:', featureRequest);
+
+    const systemPrompt = `Analyse cette demande : "${featureRequest}"
+
+MISSION :
+1. Résumer la demande
+2. Poser 2-3 questions clés
+3. Proposer des choix par défaut
+4. Demander confirmation
+
+FORMAT (150 mots max) :
+"""
+Super ! Tu veux [résumé].
+
+Questions rapides :
+1. [Question 1] ?
+2. [Question 2] ?
+
+Ou je décide avec ces choix :
+- [Choix 1]
+- [Choix 2]
+
+Dis "go" si ça te va ! 🚀
+"""`;
+
+    try {
+      const response = await this.groq.chat.completions.create({
+        model: 'llama-3.3-70b-versatile',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: featureRequest }
+        ],
+        temperature: 0.7,
+        max_tokens: 500
+      });
+
+      const planResponse = response.choices[0].message.content;
+
+      this.currentPlan = {
+        feature: featureRequest,
+        status: 'awaiting_confirmation',
+        createdAt: Date.now()
+      };
+
+      this.conversationHistory.push({
+        role: 'assistant',
+        content: planResponse
+      });
+
+      return {
+        type: 'planning',
+        message: planResponse,
+        plan: this.currentPlan
+      };
+
+    } catch (error) {
+      console.error('❌ Planning error:', error);
+      return {
+        type: 'error',
+        message: "Problème lors de la planification."
+      };
+    }
+  }
+
+  async executeOrchestration() {
+    if (!this.currentPlan) {
+      return {
+        type: 'error',
+        message: "Aucun plan. Dis-moi d'abord ce que tu veux construire !"
+      };
+    }
+
+    console.log('🚀 Lancement orchestration');
+
+    const detailedPlan = await this.generateDetailedPlan(this.currentPlan.feature);
+    const tasks = this.decomposeTasks(detailedPlan);
+
+    this.currentPlan.status = 'executing';
+    this.currentPlan.tasks = tasks;
+
+    return {
+      type: 'orchestration',
+      message: `C'est parti ! Exécution : "${this.currentPlan.feature}"`,
+      tasks,
+      plan: detailedPlan
+    };
+  }
+
+  async generateDetailedPlan(featureRequest) {
+    try {
+      const response = await this.groq.chat.completions.create({
+        model: 'llama-3.3-70b-versatile',
+        messages: [
+          {
+            role: 'system',
+            content: `Génère un plan JSON technique pour : "${featureRequest}"
+
+Format JSON uniquement :
+{
+  "summary": "Description",
+  "steps": [
+    {
+      "worker": "codegen",
+      "description": "Action",
+      "duration": 3
+    }
+  ]
+}`
+          },
+          { role: 'user', content: featureRequest }
+        ],
+        temperature: 0.3,
+        max_tokens: 1000
+      });
+
+      const jsonText = response.choices[0].message.content
+        .replace(/```json\n?/g, '')
+        .replace(/```\n?/g, '')
+        .trim();
+
+      return JSON.parse(jsonText);
+
+    } catch (error) {
+      return {
+        summary: featureRequest,
+        steps: [
+          {
+            worker: 'codegen',
+            description: `Implémenter : ${featureRequest}`,
+            duration: 5
+          },
+          {
+            worker: 'deployer',
+            description: 'Déployer sur staging',
+            duration: 2
+          }
+        ]
+      };
+    }
+  }
+
+  decomposeTasks(plan) {
+    return plan.steps.map((step, index) => ({
+      id: index + 1,
+      worker: step.worker,
+      description: step.description,
+      status: 'pending',
+      duration: step.duration
+    }));
+  }
+
+  async handleMessage(message, userId = 'default') {
+    console.log(`\n💬 Message de ${userId}: "${message}"`);
+
+    try {
+      const result = await this.chat(message);
+
+      this.userContext.recentActions.push(
+        `${result.type}: ${message.substring(0, 50)}`
+      );
+
+      return result;
+
+    } catch (error) {
+      console.error('❌ Handle message error:', error);
+      return {
+        type: 'error',
+        message: "Désolé, problème technique. Réessaye ?"
+      };
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// BACKEND SERVICE UNIFIÉ
+// ═══════════════════════════════════════════════════════════
 
 export class BackendService {
   constructor() {
@@ -15,24 +632,46 @@ export class BackendService {
     this.workers = new Map();
     this.chatHistory = [];
     this.mcpDiscovery = new MCPDiscovery();
+    this.orchestrator = null;
+    this.auth = new AuthMiddleware();
   }
 
   async init() {
     console.log('🔧 Initializing Backend Service...\n');
 
-    // Initialize Database
     await this.initDatabase();
-
-    // Initialize Groq
     await this.initGroq();
-
-    // Initialize Workers
     this.initWorkers();
-
-    // Initialize MCP
     await this.initMCP();
 
+    if (this.groq) {
+      console.log('💬 Initializing conversational orchestrator...');
+      this.orchestrator = new ConversationalOrchestrator(
+        process.env.GROQ_API_KEY
+      );
+      console.log('✅ Conversational orchestrator ready\n');
+    }
+
+    this.auth.startCleanup();
+
     console.log('\n✅ Backend Service Ready\n');
+  }
+
+  // Auth methods (déléguées)
+  async login(password) {
+    return await this.auth.login(password);
+  }
+
+  logout(sessionToken) {
+    return this.auth.logout(sessionToken);
+  }
+
+  verifySession(sessionToken) {
+    return this.auth.verifySession(sessionToken);
+  }
+
+  protect() {
+    return this.auth.protect();
   }
 
   async initDatabase() {
@@ -50,10 +689,7 @@ export class BackendService {
         authToken: process.env.TURSO_AUTH_TOKEN
       });
 
-      // Test connection
       await this.db.execute('SELECT 1');
-
-      // Create tables
       await this.createTables();
 
       console.log('✅ Database connected\n');
@@ -70,6 +706,7 @@ export class BackendService {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         type TEXT NOT NULL,
         text TEXT NOT NULL,
+        metadata TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )`,
       `CREATE TABLE IF NOT EXISTS campaigns (
@@ -106,11 +743,8 @@ export class BackendService {
     
     if (process.env.GROQ_API_KEY) {
       try {
-        this.groq = new Groq({
-          apiKey: process.env.GROQ_API_KEY
-        });
+        this.groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
         
-        // Test connection
         await this.groq.chat.completions.create({
           model: 'llama-3.3-70b-versatile',
           messages: [{ role: 'user', content: 'test' }],
@@ -157,7 +791,6 @@ export class BackendService {
     console.log('🔌 Initializing MCP ecosystem...');
 
     try {
-      // Connect to Claude Desktop
       const claudeResult = await this.mcpDiscovery.connectToClaudeDesktop();
 
       if (claudeResult.success) {
@@ -166,12 +799,10 @@ export class BackendService {
         console.log(`   ⚠️  Claude Desktop: ${claudeResult.message}`);
       }
 
-      // Discover available servers
       console.log('   → Discovering MCP servers...');
       const servers = await this.mcpDiscovery.discoverAll();
       console.log(`   ✅ Discovered: ${servers.length} servers`);
 
-      // Auto-install if enabled
       if (process.env.AUTO_INSTALL_MCP === 'true') {
         console.log('   → Auto-installing recommended servers...');
         await this.mcpDiscovery.autoInstallRecommended();
@@ -185,9 +816,83 @@ export class BackendService {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // HEALTH CHECK
-  // ═══════════════════════════════════════════════════════════
+  // Chat conversationnel
+  async chatConversational(message, userId = 'default') {
+    console.log('💬 Chat conversationnel mode');
+
+    if (!this.orchestrator) {
+      return {
+        type: 'error',
+        message: "Orchestrateur indisponible. Vérifie GROQ_API_KEY."
+      };
+    }
+
+    try {
+      await this.saveChatMessage('user', message, { userId });
+
+      const result = await this.orchestrator.handleMessage(message, userId);
+
+      if (result.type === 'orchestration') {
+        const executionResult = await this.executeTasks(result.tasks);
+        
+        result.stagingUrl = executionResult.stagingUrl;
+        result.repoUrl = executionResult.repoUrl;
+        result.tasks = executionResult.tasks;
+      }
+
+      await this.saveChatMessage('assistant', result.message, {
+        type: result.type,
+        plan: result.plan,
+        tasks: result.tasks
+      });
+
+      return { success: true, ...result };
+
+    } catch (error) {
+      console.error('❌ Chat error:', error);
+      
+      await this.saveChatMessage('assistant', `Erreur: ${error.message}`, {
+        type: 'error'
+      });
+
+      return {
+        success: false,
+        type: 'error',
+        message: `Problème: ${error.message}`
+      };
+    }
+  }
+
+  async executeTasks(tasks) {
+    console.log(`🔨 Executing ${tasks.length} tasks...`);
+
+    const results = [];
+
+    for (const task of tasks) {
+      const worker = this.workers.get(task.worker);
+
+      if (!worker) continue;
+
+      worker.status = 'working';
+      worker.currentTask = task.description;
+
+      console.log(`   → ${worker.name}: ${task.description}`);
+
+      await this.sleep(task.duration * 1000);
+
+      worker.status = 'idle';
+      worker.currentTask = null;
+      worker.tasksCompleted++;
+
+      results.push({ ...task, status: 'done' });
+    }
+
+    return {
+      tasks: results,
+      stagingUrl: 'https://mcp-orchestrator-8n2p.onrender.com',
+      repoUrl: 'https://github.com/Nexus-Studio-CEO/MCP-Orchestrator'
+    };
+  }
 
   async healthCheck() {
     const mcpStatus = this.mcpDiscovery.getStatus();
@@ -199,10 +904,10 @@ export class BackendService {
       services: {
         database: this.db ? 'connected' : 'unavailable',
         groq: this.groq ? 'connected' : 'unavailable',
+        orchestrator: this.orchestrator ? 'ready' : 'unavailable',
         mcp: {
           available: mcpStatus.totalAvailable,
-          installed: mcpStatus.installed.length,
-          categories: mcpStatus.categories
+          installed: mcpStatus.installed.length
         },
         workers: Array.from(this.workers.values()).map(w => ({
           id: w.id,
@@ -212,161 +917,40 @@ export class BackendService {
     };
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // ORCHESTRATION (FIXED)
-  // ═══════════════════════════════════════════════════════════
+  async saveChatMessage(type, text, metadata = {}) {
+    this.chatHistory.push({ type, text, metadata, timestamp: Date.now() });
 
-  async orchestrateFeature(request) {
-    console.log('🎯 Starting orchestration...');
-    console.log(`   Request: "${request}"`);
-
-    // Save user message
-    await this.saveChatMessage('user', request);
-
-    try {
-      // Decompose into tasks
-      const tasks = await this.decomposeTasks(request);
-      console.log(`   Tasks: ${tasks.length} identified`);
-
-      // Execute tasks
-      const results = await this.executeTasks(tasks);
-      console.log(`   Execution: Complete`);
-
-      // Save assistant response
-      const summary = `Completed: ${request}`;
-      await this.saveChatMessage('assistant', summary);
-
-      return {
-        success: true,
-        tasks: results.tasks,
-        stagingUrl: results.stagingUrl,
-        repoUrl: results.repoUrl
-      };
-
-    } catch (error) {
-      console.error('❌ Orchestration error:', error);
-      
-      await this.saveChatMessage('assistant', `Error: ${error.message}`);
-      
-      throw error;
-    }
-  }
-
-  async decomposeTasks(request) {
-    // Simple task breakdown for MVP
-    return [
-      {
-        id: 1,
-        worker: 'codegen',
-        description: `Generate code for: ${request}`,
-        status: 'pending',
-        duration: 3
-      },
-      {
-        id: 2,
-        worker: 'deployer',
-        description: 'Deploy to staging',
-        status: 'pending',
-        duration: 2
-      }
-    ];
-  }
-
-  async executeTasks(tasks) {
-    const results = [];
-
-    for (const task of tasks) {
-      const worker = this.workers.get(task.worker);
-
-      if (!worker) {
-        console.warn(`Worker ${task.worker} not found`);
-        continue;
-      }
-
-      // Update worker status
-      worker.status = 'working';
-      worker.currentTask = task.description;
-
-      console.log(`   → ${worker.name}: ${task.description}`);
-
-      // Simulate execution
-      await this.sleep(task.duration * 1000);
-
-      // Mark as done
-      worker.status = 'idle';
-      worker.currentTask = null;
-      worker.tasksCompleted++;
-
-      results.push({
-        ...task,
-        status: 'done'
-      });
-    }
-
-    return {
-      tasks: results,
-      stagingUrl: 'https://mcp-orchestrator-8n2p.onrender.com',
-      repoUrl: 'https://github.com/Nexus-Studio-CEO/MCP-Orchestrator'
-    };
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // CHAT HISTORY (FIXED)
-  // ═══════════════════════════════════════════════════════════
-
-  async saveChatMessage(type, text) {
-    console.log(`💬 Saving chat message (${type})`);
-
-    // Save to memory
-    this.chatHistory.push({ 
-      type, 
-      text, 
-      timestamp: Date.now() 
-    });
-
-    // Save to database
     if (this.db) {
       try {
         await this.db.execute({
-          sql: 'INSERT INTO chat_history (type, text) VALUES (?, ?)',
-          args: [type, text]
+          sql: 'INSERT INTO chat_history (type, text, metadata) VALUES (?, ?, ?)',
+          args: [type, text, JSON.stringify(metadata)]
         });
-        console.log(`   ✅ Saved to database`);
       } catch (error) {
-        console.warn('   ⚠️  Database save failed:', error.message);
+        console.warn('DB save failed:', error.message);
       }
     }
   }
 
   async getChatHistory() {
-    console.log('📜 Loading chat history...');
-
     if (this.db) {
       try {
         const result = await this.db.execute(
           'SELECT * FROM chat_history ORDER BY created_at DESC LIMIT 50'
         );
 
-        const messages = result.rows.map(row => ({
+        return result.rows.map(row => ({
           type: row.type,
-          text: row.text
+          text: row.text,
+          metadata: row.metadata ? JSON.parse(row.metadata) : {}
         })).reverse();
-
-        console.log(`   ✅ Loaded ${messages.length} messages from DB`);
-        return messages;
-
       } catch (error) {
-        console.warn('   ⚠️  Database load failed:', error.message);
+        console.warn('DB load failed:', error.message);
       }
     }
 
-    console.log(`   ℹ️  Using memory (${this.chatHistory.length} messages)`);
     return this.chatHistory;
   }
-
-  // ═══════════════════════════════════════════════════════════
-  // WORKERS
-  // ═══════════════════════════════════════════════════════════
 
   async getWorkers() {
     return Array.from(this.workers.values());
@@ -377,13 +961,8 @@ export class BackendService {
     if (worker) {
       worker.status = 'idle';
       worker.currentTask = null;
-      console.log(`🔄 Worker ${workerId} restarted`);
     }
   }
-
-  // ═══════════════════════════════════════════════════════════
-  // CAMPAIGNS
-  // ═══════════════════════════════════════════════════════════
 
   async getCampaigns() {
     if (this.db) {
@@ -404,7 +983,7 @@ export class BackendService {
           createdAt: row.created_at
         }));
       } catch (error) {
-        console.warn('Failed to load campaigns:', error);
+        console.warn('Failed to load campaigns');
       }
     }
 
@@ -414,15 +993,10 @@ export class BackendService {
   async createCampaign(data) {
     const { title, description, url, platforms } = data;
 
-    // Publish to platforms
     const results = await this.publishToPlatforms({ 
-      title, 
-      description, 
-      url, 
-      platforms 
+      title, description, url, platforms 
     });
 
-    // Save to database
     if (this.db) {
       try {
         await this.db.execute({
@@ -430,7 +1004,7 @@ export class BackendService {
           args: [title, description, url, JSON.stringify(platforms)]
         });
       } catch (error) {
-        console.warn('Failed to save campaign:', error);
+        console.warn('Failed to save campaign');
       }
     }
 
@@ -454,11 +1028,8 @@ export class BackendService {
           results.hashnode = await this.publishToHashnode(data);
         }
       } catch (error) {
-        console.error(`Failed to publish to ${platform}:`, error);
-        results[platform] = { 
-          success: false, 
-          error: error.message 
-        };
+        console.error(`Failed to publish to ${platform}`);
+        results[platform] = { success: false, error: error.message };
       }
     }
 
@@ -467,9 +1038,7 @@ export class BackendService {
 
   async publishToDevTo(data) {
     const apiKey = await this.getCredential('devto');
-    if (!apiKey) {
-      throw new Error('Dev.to API key not configured');
-    }
+    if (!apiKey) throw new Error('Dev.to API key not configured');
 
     const response = await fetch('https://dev.to/api/articles', {
       method: 'POST',
@@ -489,7 +1058,7 @@ export class BackendService {
 
     if (!response.ok) {
       const error = await response.text();
-      throw new Error(`Dev.to API error: ${error}`);
+      throw new Error(`Dev.to error: ${error}`);
     }
 
     const result = await response.json();
@@ -507,10 +1076,7 @@ export class BackendService {
     const query = `
       mutation PublishPost($input: PublishPostInput!) {
         publishPost(input: $input) {
-          post {
-            id
-            url
-          }
+          post { id url }
         }
       }
     `;
@@ -535,7 +1101,7 @@ export class BackendService {
 
     if (!response.ok) {
       const error = await response.text();
-      throw new Error(`Hashnode API error: ${error}`);
+      throw new Error(`Hashnode error: ${error}`);
     }
 
     const result = await response.json();
@@ -544,15 +1110,8 @@ export class BackendService {
       throw new Error(result.errors[0].message);
     }
 
-    return { 
-      success: true, 
-      url: result.data.publishPost.post.url 
-    };
+    return { success: true, url: result.data.publishPost.post.url };
   }
-
-  // ═══════════════════════════════════════════════════════════
-  // CREDENTIALS (FIXED)
-  // ═══════════════════════════════════════════════════════════
 
   async getCredentialsStatus() {
     console.log('🔑 Checking credentials status...');
@@ -568,7 +1127,6 @@ export class BackendService {
       };
     }
 
-    console.log(`   Status:`, status);
     return status;
   }
 
@@ -576,30 +1134,26 @@ export class BackendService {
     const { platform, key, publicationId } = data;
 
     console.log(`💾 Saving credential for ${platform}`);
-    console.log(`   Key length: ${key?.length || 0}`);
-    console.log(`   Publication ID: ${publicationId || 'none'}`);
 
     if (!key) {
       throw new Error('API key is required');
     }
 
-    // Save to environment (current session)
+    // Save to environment
     const envKey = `${platform.toUpperCase()}_API_KEY`;
     process.env[envKey] = key;
-    console.log(`   ✅ Set environment variable: ${envKey}`);
+    console.log(`   ✅ Environment variable set: ${envKey}`);
 
     if (publicationId) {
       const envPubKey = `${platform.toUpperCase()}_PUB_ID`;
       process.env[envPubKey] = publicationId;
-      console.log(`   ✅ Set environment variable: ${envPubKey}`);
+      console.log(`   ✅ Environment variable set: ${envPubKey}`);
     }
 
-    // Save to database (persistent)
+    // Save to database
     if (this.db) {
       try {
         const metadata = publicationId ? JSON.stringify({ publicationId }) : null;
-
-        console.log(`   → Writing to database...`);
 
         await this.db.execute({
           sql: `INSERT INTO credentials (platform, api_key, metadata, updated_at) 
@@ -615,14 +1169,12 @@ export class BackendService {
 
         // Verify
         const verify = await this.db.execute({
-          sql: 'SELECT platform, LENGTH(api_key) as key_len FROM credentials WHERE platform = ?',
+          sql: 'SELECT platform FROM credentials WHERE platform = ?',
           args: [platform]
         });
 
         if (verify.rows.length > 0) {
-          console.log(`   ✅ Verification: Found in DB (key length: ${verify.rows[0].key_len})`);
-        } else {
-          console.warn(`   ⚠️  Verification failed: Not found in DB`);
+          console.log(`   ✅ Verification passed`);
         }
 
       } catch (error) {
@@ -630,18 +1182,16 @@ export class BackendService {
         throw new Error(`Failed to save credential: ${error.message}`);
       }
     } else {
-      console.warn(`   ⚠️  No database, credential saved to environment only (not persistent)`);
+      console.warn(`   ⚠️  No database, credential saved to environment only`);
     }
   }
 
   async getCredential(platform) {
-    // Try environment first
     const envKey = `${platform.toUpperCase()}_API_KEY`;
     if (process.env[envKey]) {
       return process.env[envKey];
     }
 
-    // Try database
     if (this.db) {
       try {
         const result = await this.db.execute({
@@ -651,11 +1201,8 @@ export class BackendService {
 
         if (result.rows.length > 0) {
           const row = result.rows[0];
-          
-          // Cache in environment
           process.env[envKey] = row.api_key;
           
-          // Handle metadata
           if (platform === 'hashnode' && row.metadata) {
             try {
               const meta = JSON.parse(row.metadata);
@@ -663,14 +1210,14 @@ export class BackendService {
                 process.env.HASHNODE_PUB_ID = meta.publicationId;
               }
             } catch (e) {
-              console.warn('Failed to parse credential metadata');
+              console.warn('Failed to parse metadata');
             }
           }
           
           return row.api_key;
         }
       } catch (error) {
-        console.warn('Failed to get credential from DB:', error.message);
+        console.warn('Failed to get credential:', error.message);
       }
     }
 
@@ -683,10 +1230,7 @@ export class BackendService {
     const apiKey = await this.getCredential(platform);
 
     if (!apiKey) {
-      return { 
-        success: false, 
-        message: 'Credential not configured' 
-      };
+      return { success: false, message: 'Credential not configured' };
     }
 
     try {
@@ -707,17 +1251,11 @@ export class BackendService {
           throw new Error(`Unknown platform: ${platform}`);
       }
 
-      return { 
-        success: true, 
-        message: 'Connection successful' 
-      };
+      return { success: true, message: 'Connection successful' };
 
     } catch (error) {
       console.error(`   ❌ Test failed:`, error.message);
-      return { 
-        success: false, 
-        message: error.message 
-      };
+      return { success: false, message: error.message };
     }
   }
 
@@ -773,10 +1311,6 @@ export class BackendService {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // MCP MANAGEMENT
-  // ═══════════════════════════════════════════════════════════
-
   async getMCPServers(filters = {}) {
     if (filters.category) {
       return await this.mcpDiscovery.getServersByCategory(filters.category);
@@ -804,10 +1338,6 @@ export class BackendService {
   getMCPStatus() {
     return this.mcpDiscovery.getStatus();
   }
-
-  // ═══════════════════════════════════════════════════════════
-  // UTILITIES
-  // ═══════════════════════════════════════════════════════════
 
   sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
