@@ -94,6 +94,10 @@ app.get('/mcp-servers.html', (req, res) => {
   res.sendFile(path.join(__dirname, 'mcp-servers.html'));
 });
 
+app.get('/mcp-servers.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'mcp-servers.html'));
+});
+
 // ═══════════════════════════════════════════════════════════
 // AUTH ENDPOINTS
 // ═══════════════════════════════════════════════════════════
