@@ -40,15 +40,13 @@ export class MCPDiscovery {
 
     const results = await Promise.allSettled([
       this.fetchGitHubServers(),
-      this.fetchSmitheryServers(),
-      this.fetchPulseMCPServers(),
-      this.fetchLobeHubServers()
+      this.fetchSmitheryServers()
     ]);
 
     const servers = [];
 
     results.forEach((result, index) => {
-      const registryNames = ['GitHub', 'Smithery', 'PulseMCP', 'LobeHub'];
+      const registryNames = ['GitHub Official', 'Awesome-MCP-Servers'];
       
       if (result.status === 'fulfilled') {
         console.log(`   ✅ ${registryNames[index]}: ${result.value.length} servers`);
@@ -123,40 +121,42 @@ export class MCPDiscovery {
 
   async fetchSmitheryServers() {
     try {
-      console.log('   → Fetching Smithery registry...');
+      console.log('   → Fetching awesome-mcp-servers from GitHub...');
 
-      const response = await fetch(`${this.registries.smithery.url}?limit=100`, {
-        headers: { 'Accept': 'application/json' },
+      const response = await fetch('https://raw.githubusercontent.com/punkpeye/awesome-mcp-servers/main/README.md', {
+        headers: { 'Accept': 'text/plain' },
         timeout: 10000
       });
 
       if (!response.ok) {
-        throw new Error(`Smithery API ${response.status}: ${response.statusText}`);
+        throw new Error(`GitHub ${response.status}: ${response.statusText}`);
       }
 
-      const data = await response.json();
-      const servers = data.servers || data.items || data;
+      const markdown = await response.text();
+      return this.parseAwesomeList(markdown);
 
-      if (!Array.isArray(servers)) {
-        throw new Error('Invalid Smithery response format');
-      }
+  parseAwesomeList(markdown) {
+    const servers = [];
+    const serverRegex = /^- \[([^\]]+)\]\(([^)]+)\)(.*?) - (.+)$/gm;
 
-      return servers.map(server => ({
-        name: server.name || server.slug,
-        displayName: server.displayName || server.title || this.formatName(server.name),
-        repo: server.repository || server.githubUrl || server.url,
-        description: server.description || 'No description',
-        stars: server.stars || 0,
-        official: server.official || false,
-        registry: 'smithery',
-        installCommand: server.installCommand || `npx -y ${server.package || server.name}`,
-        category: server.category || this.detectCategory(server.name, server.description)
-      }));
+    let match;
+    while ((match = serverRegex.exec(markdown)) !== null) {
+      const [, name, url, icons, description] = match;
 
-    } catch (error) {
-      console.error('   ❌ Smithery fetch failed:', error.message);
-      return [];
+      servers.push({
+        name: name.trim(),
+        displayName: this.formatName(name),
+        repo: url.trim(),
+        description: description.trim(),
+        stars: 0,
+        official: icons.includes('🎖️'),
+        registry: 'awesome-mcp-servers',
+        installCommand: `npx -y ${name}`,
+        category: this.detectCategory(description)
+      });
     }
+
+    return servers;
   }
 
   // ═══════════════════════════════════════════════════════════
