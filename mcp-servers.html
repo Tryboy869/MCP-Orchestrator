@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Serveurs MCP | Orchestrateur MCP</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0f;
+      color: #e8e8f0;
+      display: flex;
+      height: 100vh;
+    }
+
+    .sidebar {
+      width: 250px;
+      background: #1a1a24;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #2a2a38;
+    }
+
+    .logo {
+      font-size: 24px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 30px;
+    }
+
+    .nav-item {
+      padding: 12px 16px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #9090a8;
+      text-decoration: none;
+    }
+
+    .nav-item:hover, .nav-item.active {
+      background: rgba(102, 126, 234, 0.1);
+      color: #6b8cff;
+    }
+
+    .nav-item i {
+      width: 20px;
+    }
+
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 20px 30px;
+      background: #1a1a24;
+      border-bottom: 1px solid #2a2a38;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      color: #9090a8;
+      font-size: 14px;
+    }
+
+    .content-area {
+      flex: 1;
+      padding: 30px;
+      overflow-y: auto;
+    }
+
+    .search-bar {
+      margin-bottom: 20px;
+      display: flex;
+      gap: 12px;
+    }
+
+    .search-bar input {
+      flex: 1;
+      padding: 12px 16px;
+      border: 1px solid #2a2a38;
+      border-radius: 8px;
+      background: #1a1a24;
+      color: #e8e8f0;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .search-bar input:focus {
+      border-color: #6b8cff;
+    }
+
+    .servers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+
+    .server-card {
+      background: #1a1a24;
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid #2a2a38;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+
+    .server-card:hover {
+      transform: translateY(-2px);
+      border-color: #6b8cff;
+    }
+
+    .server-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .server-name {
+      font-size: 18px;
+      font-weight: 600;
+      color: #e8e8f0;
+    }
+
+    .server-badge {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(102, 126, 234, 0.2);
+      color: #6b8cff;
+    }
+
+    .server-badge.official {
+      background: rgba(72, 187, 120, 0.2);
+      color: #48bb78;
+    }
+
+    .server-description {
+      color: #9090a8;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+
+    .server-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 12px;
+      color: #9090a8;
+      margin-bottom: 12px;
+    }
+
+    .server-meta i {
+      margin-right: 4px;
+    }
+
+    .install-btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .install-btn:hover {
+      transform: scale(1.02);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #9090a8;
+    }
+
+    .empty-state i {
+      font-size: 48px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #1a1a24;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #2a2a38;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <div class="logo">Nexus Studio</div>
+
+    <a href="/" class="nav-item">
+      <i class="fa-solid fa-comments"></i>
+      <span>Chat</span>
+    </a>
+
+    <a href="/workers.html" class="nav-item">
+      <i class="fa-solid fa-robot"></i>
+      <span>Ouvriers</span>
+    </a>
+
+    <a href="/campaigns.html" class="nav-item">
+      <i class="fa-solid fa-bullhorn"></i>
+      <span>Campagnes</span>
+    </a>
+
+    <a href="/mcp-servers.html" class="nav-item active">
+      <i class="fa-solid fa-server"></i>
+      <span>Serveurs MCP</span>
+    </a>
+
+    <a href="/settings.html" class="nav-item">
+      <i class="fa-solid fa-gear"></i>
+      <span>Paramètres</span>
+    </a>
+  </div>
+
+  <div class="main-content">
+    <div class="header">
+      <h1>Serveurs MCP</h1>
+      <p>Parcourez et installez des serveurs MCP</p>
+    </div>
+
+    <div class="content-area">
+      <div class="search-bar">
+        <input 
+          type="text" 
+          id="searchInput" 
+          placeholder="Rechercher un serveur..."
+          onkeyup="searchServers()"
+        />
+      </div>
+
+      <div class="servers-grid" id="serversGrid">
+        <div class="empty-state">
+          <i class="fa-solid fa-spinner fa-spin"></i>
+          <p>Chargement des serveurs...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const sessionToken = localStorage.getItem('sessionToken');
+
+    if (!sessionToken) {
+      window.location.href = '/';
+    }
+
+    let allServers = [];
+
+    async function loadServers() {
+      console.log('Loading MCP servers...');
+
+      try {
+        const response = await fetch('/api/mcp/servers', {
+          headers: {
+            'X-Session-Token': sessionToken
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+        console.log('Servers loaded:', data);
+
+        if (data.success && data.servers) {
+          allServers = data.servers;
+          displayServers(allServers);
+        } else {
+          throw new Error('Invalid response format');
+        }
+
+      } catch (error) {
+        console.error('Failed to load servers:', error);
+        
+        document.getElementById('serversGrid').innerHTML = `
+          <div class="empty-state">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <p>Erreur lors du chargement des serveurs</p>
+            <p style="font-size: 12px; margin-top: 8px;">${error.message}</p>
+          </div>
+        `;
+      }
+    }
+
+    function displayServers(servers) {
+      const grid = document.getElementById('serversGrid');
+
+      if (servers.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state">
+            <i class="fa-solid fa-box-open"></i>
+            <p>Aucun serveur trouvé</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = servers.map(server => `
+        <div class="server-card" onclick="showServerDetails('${server.name}')">
+          <div class="server-header">
+            <div class="server-name">${server.displayName || server.name}</div>
+            ${server.official ? '<div class="server-badge official">Officiel</div>' : '<div class="server-badge">Communauté</div>'}
+          </div>
+          
+          <div class="server-description">
+            ${server.description || 'Aucune description disponible'}
+          </div>
+          
+          <div class="server-meta">
+            <span><i class="fa-solid fa-star"></i> ${server.stars || 0}</span>
+            <span><i class="fa-solid fa-tag"></i> ${server.category || 'autre'}</span>
+          </div>
+          
+          <button class="install-btn" onclick="installServer(event, '${server.name}')">
+            <i class="fa-solid fa-download"></i> Installer
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function searchServers() {
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      
+      if (!query) {
+        displayServers(allServers);
+        return;
+      }
+
+      const filtered = allServers.filter(server => 
+        server.name.toLowerCase().includes(query) ||
+        server.displayName?.toLowerCase().includes(query) ||
+        server.description?.toLowerCase().includes(query) ||
+        server.category?.toLowerCase().includes(query)
+      );
+
+      displayServers(filtered);
+    }
+
+    function showServerDetails(serverName) {
+      const server = allServers.find(s => s.name === serverName);
+      
+      if (!server) return;
+
+      console.log('Server details:', server);
+      
+      alert(`
+Serveur: ${server.displayName || server.name}
+
+Description: ${server.description || 'N/A'}
+
+Catégorie: ${server.category || 'autre'}
+Stars: ${server.stars || 0}
+Officiel: ${server.official ? 'Oui' : 'Non'}
+
+Repository: ${server.repo || 'N/A'}
+      `.trim());
+    }
+
+    async function installServer(event, serverName) {
+      event.stopPropagation();
+      
+      console.log('Installing server:', serverName);
+
+      const btn = event.target;
+      const originalHTML = btn.innerHTML;
+      
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Installation...';
+
+      try {
+        const response = await fetch('/api/mcp/install', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Session-Token': sessionToken
+          },
+          body: JSON.stringify({ serverName })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          alert(`Serveur ${serverName} installé !\n\nAjoutez cette configuration à Claude Desktop :\n\n${JSON.stringify(data.result.config, null, 2)}`);
+        } else {
+          alert(`Erreur : ${data.message || 'Installation échouée'}`);
+        }
+
+      } catch (error) {
+        console.error('Install error:', error);
+        alert(`Erreur : ${error.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHTML;
+      }
+    }
+
+    // Charger au démarrage
+    window.addEventListener('load', () => {
+      loadServers();
+    });
+  </script>
+</body>
+</html>
