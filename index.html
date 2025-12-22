@@ -93,10 +93,6 @@
       gap: 6px;
     }
 
-    .status-badge.conversational {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    }
-
     .status-badge i {
       font-size: 10px;
     }
@@ -196,10 +192,6 @@
 
     .input-area input:focus {
       border-color: #6b8cff;
-    }
-
-    .input-area input::placeholder {
-      color: #5a5a68;
     }
 
     .input-area button {
@@ -386,15 +378,15 @@
   <div class="main-content">
     <div class="header">
       <h1>MCP Orchestrator</h1>
-      <div class="status-badge conversational">
-        <i class="fa-solid fa-sparkles"></i>
-        <span>Conversational AI</span>
+      <div class="status-badge">
+        <i class="fa-solid fa-circle"></i>
+        <span>System Ready</span>
       </div>
     </div>
 
     <div class="chat-area" id="chatArea">
       <div class="message system">
-        Salut ! Je suis ton assistant IA. Discute avec moi de ton projet, et quand tu es prêt, dis-moi "go" pour que je lance l'orchestration ! 🚀
+        Welcome to MCP Orchestrator! Tell me what to build and I'll orchestrate the entire workflow.
       </div>
     </div>
 
@@ -402,7 +394,7 @@
       <input 
         type="text" 
         id="messageInput" 
-        placeholder="Discute avec moi... (ou tape 'go' pour lancer l'orchestration)"
+        placeholder="Example: Add a dark mode toggle to the app"
         onkeypress="if(event.key === 'Enter') sendMessage()"
       />
       <button onclick="sendMessage()" id="sendButton">
@@ -509,7 +501,7 @@
           sessionToken = data.sessionToken;
           localStorage.setItem('sessionToken', sessionToken);
           hideLoginModal();
-          addMessage(`Bienvenue ${data.user.name} ! 👋`, 'system');
+          addMessage(`Welcome, ${data.user.name}!`, 'system');
           loadChatHistory();
         } else {
           console.log('Login failed:', data.message);
@@ -547,7 +539,7 @@
       loadingMsg.className = 'message system';
       loadingMsg.innerHTML = `
         <div class="loading">
-          <span>Réflexion en cours</span>
+          <span>Processing your request</span>
           <div class="loading-dots">
             <span></span>
             <span></span>
@@ -559,15 +551,15 @@
       chatArea.scrollTop = chatArea.scrollHeight;
 
       try {
-        console.log('Calling /api/chat...');
+        console.log('Calling /api/orchestrate...');
 
-        const response = await fetch('/api/chat', {
+        const response = await fetch('/api/orchestrate', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'X-Session-Token': sessionToken
           },
-          body: JSON.stringify({ message: text })
+          body: JSON.stringify({ request: text })
         });
 
         console.log('Response status:', response.status);
@@ -582,45 +574,40 @@
         chatArea.removeChild(loadingMsg);
 
         if (data.success) {
-          // Display AI response
-          addMessage(data.message, 'assistant');
+          let taskHTML = '<strong>Task Breakdown:</strong><div class="task-breakdown">';
+          
+          data.tasks.forEach(task => {
+            taskHTML += `
+              <div class="task-item">
+                <span>${task.description}</span>
+                <span class="task-status ${task.status}">${task.status}</span>
+              </div>
+            `;
+          });
+          
+          taskHTML += '</div>';
 
-          // If orchestration was triggered
-          if (data.type === 'orchestration' && data.tasks) {
-            let taskHTML = '<strong>Orchestration en cours :</strong><div class="task-breakdown">';
-            
-            data.tasks.forEach(task => {
-              taskHTML += `
-                <div class="task-item">
-                  <span>${task.description}</span>
-                  <span class="task-status ${task.status}">${task.status}</span>
-                </div>
-              `;
-            });
-            
-            taskHTML += '</div>';
-            addMessage(taskHTML, 'assistant');
+          addMessage(taskHTML, 'assistant');
 
-            if (data.stagingUrl) {
-              addMessage(`
-                <strong>Déploiement terminé !</strong><br><br>
-                <i class="fa-solid fa-check-circle"></i> Staging: <a href="${data.stagingUrl}" target="_blank" style="color: #6b8cff;">${data.stagingUrl}</a><br>
-                <i class="fa-solid fa-code"></i> Repository: <a href="${data.repoUrl}" target="_blank" style="color: #6b8cff;">${data.repoUrl}</a>
-              `, 'assistant');
-            }
+          if (data.stagingUrl) {
+            addMessage(`
+              <strong>Deployment Complete!</strong><br><br>
+              <i class="fa-solid fa-check-circle"></i> Staging: <a href="${data.stagingUrl}" target="_blank" style="color: #6b8cff;">${data.stagingUrl}</a><br>
+              <i class="fa-solid fa-code"></i> Repository: <a href="${data.repoUrl}" target="_blank" style="color: #6b8cff;">${data.repoUrl}</a>
+            `, 'assistant');
           }
         } else {
-          addMessage(`<i class="fa-solid fa-exclamation-circle"></i> Erreur: ${data.message}`, 'assistant');
+          addMessage(`<i class="fa-solid fa-exclamation-circle"></i> Error: ${data.message}`, 'assistant');
         }
 
       } catch (error) {
-        console.error('Chat error:', error);
+        console.error('Orchestration error:', error);
         
         if (chatArea.contains(loadingMsg)) {
           chatArea.removeChild(loadingMsg);
         }
         
-        addMessage(`<i class="fa-solid fa-exclamation-triangle"></i> Erreur: ${error.message}`, 'assistant');
+        addMessage(`<i class="fa-solid fa-exclamation-triangle"></i> Error: ${error.message}`, 'assistant');
       } finally {
         sendButton.disabled = false;
       }
