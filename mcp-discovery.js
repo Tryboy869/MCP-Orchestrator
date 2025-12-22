@@ -135,6 +135,12 @@ export class MCPDiscovery {
       const markdown = await response.text();
       return this.parseAwesomeList(markdown);
 
+    } catch (error) {
+      console.error('   ❌ Awesome-MCP-Servers fetch failed:', error.message);
+      return [];
+    }
+  }
+
   parseAwesomeList(markdown) {
     const servers = [];
     const serverRegex = /^- \[([^\]]+)\]\(([^)]+)\)(.*?) - (.+)$/gm;
@@ -159,81 +165,31 @@ export class MCPDiscovery {
     return servers;
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // REGISTRE #3 : PulseMCP (✅ VALIDÉ)
-  // ═══════════════════════════════════════════════════════════
+  parseAwesomeList(markdown) {
+    const servers = [];
+    const serverRegex = /^- \[([^\]]+)\]\(([^)]+)\)(.*?) - (.+)$/gm;
 
-  async fetchPulseMCPServers() {
-    try {
-      console.log('   → Fetching PulseMCP community...');
+    let match;
+    while ((match = serverRegex.exec(markdown)) !== null) {
+      const [, name, url, icons, description] = match;
 
-      const response = await fetch(this.registries.pulsemcp.url, {
-        headers: { 'Accept': 'application/json' },
-        timeout: 10000
+      servers.push({
+        name: name.trim(),
+        displayName: this.formatName(name),
+        repo: url.trim(),
+        description: description.trim(),
+        stars: 0,
+        official: icons.includes('🎖️'),
+        registry: 'awesome-mcp-servers',
+        installCommand: `npx -y ${name}`,
+        category: this.detectCategory(description)
       });
-
-      if (!response.ok) {
-        throw new Error(`PulseMCP API ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      const servers = Array.isArray(data) ? data : data.servers || [];
-
-      return servers.map(server => ({
-        name: server.name || server.slug,
-        displayName: server.displayName || this.formatName(server.name),
-        repo: server.repo || server.repository,
-        description: server.description || 'No description',
-        stars: server.stars || 0,
-        official: server.verified || false,
-        registry: 'pulsemcp',
-        installCommand: server.installCommand || `npx -y ${server.package || server.name}`,
-        category: server.category || this.detectCategory(server.name, server.description)
-      }));
-
-    } catch (error) {
-      console.error('   ❌ PulseMCP fetch failed:', error.message);
-      return [];
     }
+
+    return servers;
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // REGISTRE #4 : LobeHub (✅ VALIDÉ)
-  // ═══════════════════════════════════════════════════════════
 
-  async fetchLobeHubServers() {
-    try {
-      console.log('   → Fetching LobeHub aggregator...');
-
-      const response = await fetch(`${this.registries.lobehub.url}?limit=50`, {
-        headers: { 'Accept': 'application/json' },
-        timeout: 10000
-      });
-
-      if (!response.ok) {
-        throw new Error(`LobeHub API ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      const servers = data.items || data.servers || [];
-
-      return servers.map(server => ({
-        name: server.name || server.slug,
-        displayName: server.title || this.formatName(server.name),
-        repo: server.github || server.repository,
-        description: server.description || 'No description',
-        stars: server.stars || 0,
-        official: false,
-        registry: 'lobehub',
-        installCommand: `npx -y ${server.package || server.name}`,
-        category: server.category || this.detectCategory(server.name, server.description)
-      }));
-
-    } catch (error) {
-      console.error('   ❌ LobeHub fetch failed:', error.message);
-      return [];
-    }
-  }
 
   // ═══════════════════════════════════════════════════════════
   // RECHERCHE & FILTRES
