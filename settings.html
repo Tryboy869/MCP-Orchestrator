@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Settings | MCP Orchestrator</title>
+  <title>Paramètres | Orchestrateur MCP</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
     * {
@@ -84,157 +84,154 @@
       font-size: 14px;
     }
 
-    .content {
+    .content-area {
       flex: 1;
       padding: 30px;
       overflow-y: auto;
     }
 
-    .credentials-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-      gap: 20px;
-    }
-
     .credential-card {
       background: #1a1a24;
-      border: 1px solid #2a2a38;
       border-radius: 12px;
       padding: 24px;
+      margin-bottom: 20px;
+      border: 1px solid #2a2a38;
     }
 
     .credential-header {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 20px;
-    }
-
-    .credential-title {
-      display: flex;
       align-items: center;
       gap: 12px;
+      margin-bottom: 20px;
     }
 
     .credential-icon {
       width: 40px;
       height: 40px;
-      border-radius: 10px;
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
       color: white;
+      font-size: 20px;
     }
 
-    .credential-name {
+    .credential-info h3 {
       font-size: 18px;
       font-weight: 600;
     }
 
-    .credential-status {
+    .credential-info p {
+      color: #9090a8;
+      font-size: 13px;
+      margin-top: 4px;
+    }
+
+    .status-badge {
+      margin-left: auto;
       padding: 6px 12px;
       border-radius: 20px;
       font-size: 12px;
       font-weight: 600;
-      display: inline-flex;
+      display: flex;
       align-items: center;
       gap: 6px;
     }
 
-    .credential-status.configured {
+    .status-badge.configured {
       background: rgba(72, 187, 120, 0.2);
       color: #48bb78;
     }
 
-    .credential-status.missing {
-      background: rgba(255, 85, 85, 0.2);
-      color: #ff5555;
+    .status-badge.not-configured {
+      background: rgba(255, 107, 157, 0.2);
+      color: #ff6b9d;
     }
 
     .form-group {
       margin-bottom: 16px;
     }
 
-    .form-label {
+    .form-group label {
       display: block;
       margin-bottom: 8px;
       font-size: 14px;
-      font-weight: 600;
-      color: #9090a8;
+      font-weight: 500;
+      color: #e8e8f0;
     }
 
-    .form-input {
+    .form-group input {
       width: 100%;
       padding: 12px 16px;
       border: 1px solid #2a2a38;
       border-radius: 8px;
       background: #0a0a0f;
       color: #e8e8f0;
-      font-size: 15px;
+      font-size: 14px;
       outline: none;
       transition: border 0.3s ease;
-      font-family: 'Monaco', 'Courier New', monospace;
     }
 
-    .form-input:focus {
+    .form-group input:focus {
       border-color: #6b8cff;
     }
 
-    .credential-actions {
+    .form-group small {
+      display: block;
+      margin-top: 6px;
+      color: #9090a8;
+      font-size: 12px;
+    }
+
+    .form-group small a {
+      color: #6b8cff;
+      text-decoration: none;
+    }
+
+    .button-group {
       display: flex;
-      gap: 8px;
-      margin-top: 16px;
+      gap: 12px;
+      margin-top: 20px;
     }
 
     .btn {
-      flex: 1;
-      padding: 10px 16px;
+      padding: 12px 20px;
       border: none;
       border-radius: 8px;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: all 0.3s ease;
       display: flex;
       align-items: center;
-      justify-content: center;
       gap: 8px;
-    }
-
-    .btn-save {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      color: white;
-    }
-
-    .btn-test {
-      background: #2a2a38;
-      color: #e8e8f0;
-    }
-
-    .btn:hover {
-      transform: translateY(-2px);
+      justify-content: center;
     }
 
     .btn:disabled {
       opacity: 0.5;
       cursor: not-allowed;
-      transform: none;
     }
 
-    .help-text {
-      font-size: 12px;
-      color: #9090a8;
-      margin-top: 6px;
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      flex: 1;
     }
 
-    .help-text a {
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+      background: rgba(102, 126, 234, 0.1);
       color: #6b8cff;
-      text-decoration: none;
+      border: 1px solid #6b8cff;
     }
 
-    .help-text a:hover {
-      text-decoration: underline;
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(102, 126, 234, 0.2);
     }
 
     ::-webkit-scrollbar {
@@ -254,322 +251,348 @@
 <body>
   <div class="sidebar">
     <div class="logo">Nexus Studio</div>
-    
+
     <a href="/" class="nav-item">
       <i class="fa-solid fa-comments"></i>
       <span>Chat</span>
     </a>
-    
+
     <a href="/workers.html" class="nav-item">
       <i class="fa-solid fa-robot"></i>
-      <span>Workers</span>
+      <span>Ouvriers</span>
     </a>
-    
+
     <a href="/campaigns.html" class="nav-item">
       <i class="fa-solid fa-bullhorn"></i>
-      <span>Campaigns</span>
+      <span>Campagnes</span>
     </a>
-    
+
     <a href="/settings.html" class="nav-item active">
       <i class="fa-solid fa-gear"></i>
-      <span>Settings</span>
+      <span>Paramètres</span>
     </a>
   </div>
 
   <div class="main-content">
     <div class="header">
-      <h1>API Credentials</h1>
-      <p>Configure your API keys for automation</p>
+      <h1>Identifiants API</h1>
+      <p>Configurez vos clés API pour l'automatisation</p>
     </div>
 
-    <div class="content">
-      <div class="credentials-grid">
-        <!-- Groq -->
-        <div class="credential-card">
-          <div class="credential-header">
-            <div class="credential-title">
-              <div class="credential-icon">
-                <i class="fa-solid fa-robot"></i>
-              </div>
-              <div class="credential-name">Groq</div>
-            </div>
-            <div class="credential-status missing" id="status-groq">
-              <i class="fa-solid fa-circle"></i>
-              <span>Not configured</span>
-            </div>
+    <div class="content-area">
+      <!-- Groq -->
+      <div class="credential-card">
+        <div class="credential-header">
+          <div class="credential-icon">
+            <i class="fa-solid fa-brain"></i>
           </div>
-
-          <div class="form-group">
-            <label class="form-label">API Key</label>
-            <input type="password" class="form-input" id="groq-key" placeholder="gsk_...">
-            <div class="help-text">Get your API key from <a href="https://console.groq.com/keys" target="_blank">console.groq.com</a></div>
+          <div class="credential-info">
+            <h3>Groq</h3>
+            <p>Clé API</p>
           </div>
-
-          <div class="credential-actions">
-            <button class="btn btn-save" onclick="saveCredential('groq')">
-              <i class="fa-solid fa-floppy-disk"></i>
-              <span>Save</span>
-            </button>
-            <button class="btn btn-test" onclick="testCredential('groq')">
-              <i class="fa-solid fa-flask"></i>
-              <span>Test</span>
-            </button>
+          <div class="status-badge" id="groq-status">
+            <i class="fa-solid fa-circle"></i>
+            <span>Chargement...</span>
           </div>
         </div>
 
-        <!-- GitHub -->
-        <div class="credential-card">
-          <div class="credential-header">
-            <div class="credential-title">
-              <div class="credential-icon">
-                <i class="fa-brands fa-github"></i>
-              </div>
-              <div class="credential-name">GitHub</div>
-            </div>
-            <div class="credential-status missing" id="status-github">
-              <i class="fa-solid fa-circle"></i>
-              <span>Not configured</span>
-            </div>
-          </div>
+        <div class="form-group">
+          <label>Clé API</label>
+          <input 
+            type="password" 
+            id="groq-key" 
+            placeholder="gsk_..."
+          />
+          <small>Obtenez votre clé sur <a href="https://console.groq.com" target="_blank">console.groq.com</a></small>
+        </div>
 
-          <div class="form-group">
-            <label class="form-label">Personal Access Token</label>
-            <input type="password" class="form-input" id="github-token" placeholder="ghp_...">
-            <div class="help-text">Generate token at <a href="https://github.com/settings/tokens" target="_blank">github.com/settings/tokens</a></div>
-          </div>
+        <div class="button-group">
+          <button class="btn btn-primary" onclick="saveCredential('groq')">
+            <i class="fa-solid fa-save"></i>
+            Sauvegarder
+          </button>
+          <button class="btn btn-secondary" onclick="testCredential('groq')">
+            <i class="fa-solid fa-vial"></i>
+            Test
+          </button>
+        </div>
+      </div>
 
-          <div class="credential-actions">
-            <button class="btn btn-save" onclick="saveCredential('github')">
-              <i class="fa-solid fa-floppy-disk"></i>
-              <span>Save</span>
-            </button>
-            <button class="btn btn-test" onclick="testCredential('github')">
-              <i class="fa-solid fa-flask"></i>
-              <span>Test</span>
-            </button>
+      <!-- GitHub -->
+      <div class="credential-card">
+        <div class="credential-header">
+          <div class="credential-icon">
+            <i class="fa-brands fa-github"></i>
+          </div>
+          <div class="credential-info">
+            <h3>GitHub</h3>
+            <p>Jeton d'accès personnel</p>
+          </div>
+          <div class="status-badge" id="github-status">
+            <i class="fa-solid fa-circle"></i>
+            <span>Chargement...</span>
           </div>
         </div>
 
-        <!-- Dev.to -->
-        <div class="credential-card">
-          <div class="credential-header">
-            <div class="credential-title">
-              <div class="credential-icon">
-                <i class="fa-brands fa-dev"></i>
-              </div>
-              <div class="credential-name">Dev.to</div>
-            </div>
-            <div class="credential-status missing" id="status-devto">
-              <i class="fa-solid fa-circle"></i>
-              <span>Not configured</span>
-            </div>
-          </div>
+        <div class="form-group">
+          <label>Jeton d'accès personnel</label>
+          <input 
+            type="password" 
+            id="github-key" 
+            placeholder="ghp_..."
+          />
+          <small>Générez un jeton sur <a href="https://github.com/settings/tokens" target="_blank">github.com/settings/tokens</a></small>
+        </div>
 
-          <div class="form-group">
-            <label class="form-label">API Key</label>
-            <input type="password" class="form-input" id="devto-key" placeholder="...">
-            <div class="help-text">Generate key at <a href="https://dev.to/settings/extensions" target="_blank">dev.to/settings/extensions</a></div>
-          </div>
+        <div class="button-group">
+          <button class="btn btn-primary" onclick="saveCredential('github')">
+            <i class="fa-solid fa-save"></i>
+            Sauvegarder
+          </button>
+          <button class="btn btn-secondary" onclick="testCredential('github')">
+            <i class="fa-solid fa-vial"></i>
+            Test
+          </button>
+        </div>
+      </div>
 
-          <div class="credential-actions">
-            <button class="btn btn-save" onclick="saveCredential('devto')">
-              <i class="fa-solid fa-floppy-disk"></i>
-              <span>Save</span>
-            </button>
-            <button class="btn btn-test" onclick="testCredential('devto')">
-              <i class="fa-solid fa-flask"></i>
-              <span>Test</span>
-            </button>
+      <!-- Dev.to -->
+      <div class="credential-card">
+        <div class="credential-header">
+          <div class="credential-icon">
+            <i class="fa-brands fa-dev"></i>
+          </div>
+          <div class="credential-info">
+            <h3>Dev.to</h3>
+            <p>Clé API</p>
+          </div>
+          <div class="status-badge" id="devto-status">
+            <i class="fa-solid fa-circle"></i>
+            <span>Chargement...</span>
           </div>
         </div>
 
-        <!-- Hashnode -->
-        <div class="credential-card">
-          <div class="credential-header">
-            <div class="credential-title">
-              <div class="credential-icon">
-                <i class="fa-solid fa-newspaper"></i>
-              </div>
-              <div class="credential-name">Hashnode</div>
-            </div>
-            <div class="credential-status missing" id="status-hashnode">
-              <i class="fa-solid fa-circle"></i>
-              <span>Not configured</span>
-            </div>
-          </div>
+        <div class="form-group">
+          <label>Clé API</label>
+          <input 
+            type="password" 
+            id="devto-key" 
+            placeholder="..."
+          />
+          <small>Générez la clé sur <a href="https://dev.to/settings/extensions" target="_blank">dev.to/settings/extensions</a></small>
+        </div>
 
-          <div class="form-group">
-            <label class="form-label">API Key</label>
-            <input type="password" class="form-input" id="hashnode-key" placeholder="...">
-            <div class="help-text">Generate key at <a href="https://hashnode.com/settings/developer" target="_blank">hashnode.com/settings/developer</a></div>
-          </div>
+        <div class="button-group">
+          <button class="btn btn-primary" onclick="saveCredential('devto')">
+            <i class="fa-solid fa-save"></i>
+            Sauvegarder
+          </button>
+          <button class="btn btn-secondary" onclick="testCredential('devto')">
+            <i class="fa-solid fa-vial"></i>
+            Test
+          </button>
+        </div>
+      </div>
 
-          <div class="form-group">
-            <label class="form-label">Publication ID</label>
-            <input type="text" class="form-input" id="hashnode-pub" placeholder="your-publication-id">
-            <div class="help-text">
-              <strong>How to find your Publication ID:</strong><br>
-              1. Go to <a href="https://hashnode.com/settings/blogs" target="_blank">hashnode.com/settings/blogs</a><br>
-              2. Click on your blog<br>
-              3. The ID is in the URL: <code>hashnode.com/settings/blogs/<strong>[YOUR-ID]</strong></code><br>
-              4. Or use the GraphQL query below to fetch it automatically
-            </div>
+      <!-- Hashnode -->
+      <div class="credential-card">
+        <div class="credential-header">
+          <div class="credential-icon">
+            <i class="fa-solid fa-hashtag"></i>
           </div>
+          <div class="credential-info">
+            <h3>Hashnode</h3>
+            <p>Clé API</p>
+          </div>
+          <div class="status-badge" id="hashnode-status">
+            <i class="fa-solid fa-circle"></i>
+            <span>Chargement...</span>
+          </div>
+        </div>
 
-          <div class="credential-actions">
-            <button class="btn btn-save" onclick="saveCredential('hashnode')">
-              <i class="fa-solid fa-floppy-disk"></i>
-              <span>Save</span>
-            </button>
-            <button class="btn btn-test" onclick="fetchHashnodePublicationId()">
-              <i class="fa-solid fa-search"></i>
-              <span>Auto-Fetch ID</span>
-            </button>
-            <button class="btn btn-test" onclick="testCredential('hashnode')">
-              <i class="fa-solid fa-flask"></i>
-              <span>Test</span>
-            </button>
-          </div>
+        <div class="form-group">
+          <label>Clé API</label>
+          <input 
+            type="password" 
+            id="hashnode-key" 
+            placeholder="..."
+          />
+          <small>Générez la clé sur <a href="https://hashnode.com/settings/developer" target="_blank">hashnode.com/settings/developer</a></small>
+        </div>
+
+        <div class="form-group">
+          <label>ID de publication</label>
+          <input 
+            type="text" 
+            id="hashnode-pub" 
+            placeholder="votre-publication-id"
+          />
+          <small>
+            Comment trouver votre ID de publication :<br>
+            1. Rendez-vous sur <a href="https://hashnode.com/settings/blogs" target="_blank">hashnode.com/settings/blogs</a><br>
+            2. Cliquez sur "Manage" pour votre blog<br>
+            3. L'ID se trouve dans l'URL (YOUR_ID)<br>
+            4. Vous pouvez également utiliser la requête GraphQL ci-dessous
+          </small>
+        </div>
+
+        <div class="button-group">
+          <button class="btn btn-primary" onclick="saveCredential('hashnode')">
+            <i class="fa-solid fa-save"></i>
+            Sauvegarder
+          </button>
+          <button class="btn btn-secondary" onclick="testCredential('hashnode')">
+            <i class="fa-solid fa-vial"></i>
+            Test
+          </button>
         </div>
       </div>
     </div>
   </div>
 
   <script>
-    async function loadCredentials() {
+    const sessionToken = localStorage.getItem('sessionToken');
+
+    if (!sessionToken) {
+      window.location.href = '/';
+    }
+
+    // Charger statuts au démarrage
+    async function loadCredentialsStatus() {
+      console.log('Loading credentials status...');
+
       try {
         const response = await fetch('/api/credentials');
         const data = await response.json();
 
         if (data.success) {
-          Object.entries(data.credentials).forEach(([platform, config]) => {
-            updateStatus(platform, config.configured);
-            if (config.configured) {
-              document.getElementById(`${platform}-key`).value = '••••••••••••••';
-            }
-          });
+          console.log('Credentials status:', data.credentials);
+
+          for (const [platform, status] of Object.entries(data.credentials)) {
+            updateStatusBadge(platform, status.configured);
+          }
         }
       } catch (error) {
         console.error('Failed to load credentials:', error);
       }
     }
 
-    function updateStatus(platform, configured) {
-      const statusEl = document.getElementById(`status-${platform}`);
+    function updateStatusBadge(platform, configured) {
+      const badge = document.getElementById(`${platform}-status`);
+      
+      if (!badge) return;
+
       if (configured) {
-        statusEl.className = 'credential-status configured';
-        statusEl.innerHTML = '<i class="fa-solid fa-circle"></i><span>Configured</span>';
+        badge.className = 'status-badge configured';
+        badge.innerHTML = '<i class="fa-solid fa-circle"></i><span>configuré</span>';
       } else {
-        statusEl.className = 'credential-status missing';
-        statusEl.innerHTML = '<i class="fa-solid fa-circle"></i><span>Not configured</span>';
+        badge.className = 'status-badge not-configured';
+        badge.innerHTML = '<i class="fa-solid fa-circle"></i><span>Non configuré</span>';
       }
     }
 
     async function saveCredential(platform) {
-      const keyInput = document.getElementById(`${platform}-key`);
-      const key = keyInput.value.trim();
+      console.log(`Saving ${platform} credential...`);
 
-      if (!key || key === '••••••••••••••') {
-        alert('Please enter a valid API key');
+      const keyInput = document.getElementById(`${platform}-key`);
+      const key = keyInput?.value?.trim();
+
+      if (!key) {
+        alert('Veuillez entrer une clé API');
         return;
       }
 
-      const data = { platform, key };
-
-      if (platform === 'hashnode') {
-        const pubInput = document.getElementById('hashnode-pub');
-        data.publicationId = pubInput.value.trim();
-      }
+      const btn = event.target.closest('button');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sauvegarde...';
 
       try {
+        const body = { platform, key };
+
+        // Hashnode : ajouter publication ID
+        if (platform === 'hashnode') {
+          const pubInput = document.getElementById('hashnode-pub');
+          const publicationId = pubInput?.value?.trim();
+          
+          if (publicationId) {
+            body.publicationId = publicationId;
+          }
+        }
+
+        console.log('Sending request:', body);
+
         const response = await fetch('/api/credentials', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data)
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Session-Token': sessionToken
+          },
+          body: JSON.stringify(body)
         });
 
-        const result = await response.json();
+        console.log('Response status:', response.status);
 
-        if (result.success) {
-          updateStatus(platform, true);
-          keyInput.value = '••••••••••••••';
-          alert('Credential saved successfully!');
+        const data = await response.json();
+        console.log('Response data:', data);
+
+        if (data.success) {
+          alert('Identifiant sauvegardé avec succès !');
+          updateStatusBadge(platform, true);
+          keyInput.value = '';
+          
+          if (platform === 'hashnode') {
+            document.getElementById('hashnode-pub').value = '';
+          }
         } else {
-          alert('Failed to save credential: ' + result.message);
+          alert(`Erreur : ${data.message}`);
         }
+
       } catch (error) {
-        alert('Network error: ' + error.message);
+        console.error('Save error:', error);
+        alert(`Erreur lors de la sauvegarde : ${error.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-save"></i> Sauvegarder';
       }
     }
 
     async function testCredential(platform) {
+      console.log(`Testing ${platform} credential...`);
+
+      const btn = event.target.closest('button');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Test...';
+
       try {
         const response = await fetch(`/api/credentials/${platform}/test`, {
-          method: 'POST'
-        });
-
-        const data = await response.json();
-
-        if (data.success) {
-          alert(`${platform} connection successful!`);
-        } else {
-          alert(`${platform} connection failed: ${data.message}`);
-        }
-      } catch (error) {
-        alert('Test failed: ' + error.message);
-      }
-    }
-
-    async function fetchHashnodePublicationId() {
-      const keyInput = document.getElementById('hashnode-key');
-      const key = keyInput.value.trim();
-
-      if (!key || key === '••••••••••••••') {
-        alert('Please enter your Hashnode API key first');
-        return;
-      }
-
-      try {
-        const query = `
-          query {
-            me {
-              publications(first: 1) {
-                edges {
-                  node {
-                    id
-                    title
-                  }
-                }
-              }
-            }
-          }
-        `;
-
-        const response = await fetch('https://gql.hashnode.com', {
           method: 'POST',
           headers: {
-            'Authorization': key,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ query })
+            'X-Session-Token': sessionToken
+          }
         });
 
         const data = await response.json();
+        console.log('Test result:', data);
 
-        if (data.data?.me?.publications?.edges?.length > 0) {
-          const pub = data.data.me.publications.edges[0].node;
-          document.getElementById('hashnode-pub').value = pub.id;
-          alert(`Publication ID found: ${pub.title}\nID: ${pub.id}`);
+        if (data.success) {
+          alert('Connexion réussie !');
         } else {
-          alert('No publication found. Make sure you have created a blog on Hashnode.');
+          alert(`Test échoué : ${data.message}`);
         }
+
       } catch (error) {
-        alert('Failed to fetch publication ID: ' + error.message);
+        console.error('Test error:', error);
+        alert(`Erreur lors du test : ${error.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-vial"></i> Test';
       }
     }
 
-    // Load credentials on page load
-    loadCredentials();
+    // Charger au démarrage
+    window.addEventListener('load', () => {
+      loadCredentialsStatus();
+    });
   </script>
 </body>
 </html>
