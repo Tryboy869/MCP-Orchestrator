@@ -41,13 +41,27 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(__dirname));
 
-// Backend Service
-let backend;
+// Backend Service - Initialiser IMMÉDIATEMENT
+const backend = new BackendService();
+
+// Helper pour routes protégées (retourne middleware)
+function protect() {
+  return (req, res, next) => {
+    const sessionToken = req.headers['x-session-token'];
+    const result = backend.verifySession(sessionToken);
+
+    if (!result.valid) {
+      return res.status(401).json(result);
+    }
+
+    req.user = result.user;
+    next();
+  };
+}
 
 async function initBackend() {
   console.log('🔧 Initializing backend service...');
   try {
-    backend = new BackendService();
     await backend.init();
     console.log('✅ Backend service ready\n');
   } catch (error) {
@@ -170,7 +184,7 @@ app.get('/api/credentials', async (req, res) => {
 // CHAT CONVERSATIONNEL (NOUVEAU - PROTECTED)
 // ═══════════════════════════════════════════════════════════
 
-app.post('/api/chat', backend.protect(), async (req, res) => {
+app.post('/api/chat', protect(), async (req, res) => {
   try {
     console.log('💬 Chat conversationnel request');
     console.log(`   User: ${req.user.name}`);
@@ -201,7 +215,7 @@ app.post('/api/chat', backend.protect(), async (req, res) => {
 });
 
 // Legacy orchestrate endpoint (redirige vers chat)
-app.post('/api/orchestrate', backend.protect(), async (req, res) => {
+app.post('/api/orchestrate', protect(), async (req, res) => {
   try {
     console.log('⚠️  Legacy /api/orchestrate called, redirecting to /api/chat');
     
@@ -224,7 +238,7 @@ app.post('/api/orchestrate', backend.protect(), async (req, res) => {
 // PROTECTED ENDPOINTS
 // ═══════════════════════════════════════════════════════════
 
-app.get('/api/history', backend.protect(), async (req, res) => {
+app.get('/api/history', protect(), async (req, res) => {
   try {
     console.log('📜 Loading chat history');
     const history = await backend.getChatHistory();
@@ -240,7 +254,7 @@ app.get('/api/history', backend.protect(), async (req, res) => {
   }
 });
 
-app.get('/api/workers', backend.protect(), async (req, res) => {
+app.get('/api/workers', protect(), async (req, res) => {
   try {
     const workers = await backend.getWorkers();
     res.json({ success: true, workers });
@@ -252,7 +266,7 @@ app.get('/api/workers', backend.protect(), async (req, res) => {
   }
 });
 
-app.post('/api/workers/:id/restart', backend.protect(), async (req, res) => {
+app.post('/api/workers/:id/restart', protect(), async (req, res) => {
   try {
     console.log(`🔄 Restarting worker: ${req.params.id}`);
     await backend.restartWorker(req.params.id);
@@ -265,7 +279,7 @@ app.post('/api/workers/:id/restart', backend.protect(), async (req, res) => {
   }
 });
 
-app.get('/api/campaigns', backend.protect(), async (req, res) => {
+app.get('/api/campaigns', protect(), async (req, res) => {
   try {
     const campaigns = await backend.getCampaigns();
     res.json({ success: true, campaigns });
@@ -277,7 +291,7 @@ app.get('/api/campaigns', backend.protect(), async (req, res) => {
   }
 });
 
-app.post('/api/campaigns', backend.protect(), async (req, res) => {
+app.post('/api/campaigns', protect(), async (req, res) => {
   try {
     console.log('📢 Creating campaign');
     console.log(`   Title: ${req.body.title}`);
@@ -296,7 +310,7 @@ app.post('/api/campaigns', backend.protect(), async (req, res) => {
   }
 });
 
-app.post('/api/credentials', backend.protect(), async (req, res) => {
+app.post('/api/credentials', protect(), async (req, res) => {
   try {
     console.log('🔑 Saving credential');
     console.log(`   Platform: ${req.body.platform}`);
@@ -322,7 +336,7 @@ app.post('/api/credentials', backend.protect(), async (req, res) => {
   }
 });
 
-app.post('/api/credentials/:platform/test', backend.protect(), async (req, res) => {
+app.post('/api/credentials/:platform/test', protect(), async (req, res) => {
   try {
     console.log(`🧪 Testing credential: ${req.params.platform}`);
     
@@ -343,7 +357,7 @@ app.post('/api/credentials/:platform/test', backend.protect(), async (req, res) 
   }
 });
 
-app.get('/api/mcp/servers', backend.protect(), async (req, res) => {
+app.get('/api/mcp/servers', protect(), async (req, res) => {
   try {
     const filters = {
       category: req.query.category,
@@ -360,7 +374,7 @@ app.get('/api/mcp/servers', backend.protect(), async (req, res) => {
   }
 });
 
-app.get('/api/mcp/status', backend.protect(), async (req, res) => {
+app.get('/api/mcp/status', protect(), async (req, res) => {
   try {
     const status = backend.getMCPStatus();
     res.json({ success: true, status });
@@ -372,7 +386,7 @@ app.get('/api/mcp/status', backend.protect(), async (req, res) => {
   }
 });
 
-app.post('/api/mcp/install', backend.protect(), async (req, res) => {
+app.post('/api/mcp/install', protect(), async (req, res) => {
   try {
     console.log(`📦 Installing MCP server: ${req.body.serverName}`);
     
