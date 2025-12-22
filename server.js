@@ -724,8 +724,7 @@ export class BackendService {
         platform TEXT PRIMARY KEY,
         api_key TEXT NOT NULL,
         metadata TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )`
     ];
 
@@ -1156,12 +1155,11 @@ export class BackendService {
         const metadata = publicationId ? JSON.stringify({ publicationId }) : null;
 
         await this.db.execute({
-          sql: `INSERT INTO credentials (platform, api_key, metadata, updated_at) 
-                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+          sql: `INSERT INTO credentials (platform, api_key, metadata) 
+                VALUES (?, ?, ?)
                 ON CONFLICT(platform) DO UPDATE SET 
                   api_key = excluded.api_key,
-                  metadata = excluded.metadata,
-                  updated_at = CURRENT_TIMESTAMP`,
+                  metadata = excluded.metadata`,
           args: [platform, key, metadata]
         });
 
